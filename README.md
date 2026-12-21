@@ -1,23 +1,14 @@
 # Cube Simulator
 
-A Rubik's cube simulator that runs in your browser, with a coach that teaches you to solve it step by step. This is my first project on GitHub.
-
-## Features
-
-- Turn the cube by swiping, with buttons or from the keyboard
-- Scramble, undo and reset
-- A coach that looks at your cube and suggests what to do next
-- An option to hide the moves, so you can practice on your own
+A Rubik's cube simulator that runs in your browser, with a coach that teaches you to solve it step by step.
 
 ## How to use it
 
-1. Download `index.html` and open it in a web browser. There is nothing to install.
+1. Download `index.html` and open it in a web browser.
 2. Tap **Scramble**.
-3. Follow the coach, or switch off **Show me the moves** and try it yourself.
+3. Swipe a layer or use the buttons to turn it, and follow the coach.
 
 ## Moves
-
-Each letter turns one side clockwise, as if you were facing that side.
 
 | Letter | Side | Center color |
 | --- | --- | --- |
@@ -28,14 +19,4 @@ Each letter turns one side clockwise, as if you were facing that side.
 | F | Front | Green |
 | B | Back | Blue |
 
-An apostrophe means counterclockwise (`R'`), and a 2 means a half turn (`R2`).
-
-## The 7 steps
-
-1. White cross
-2. White corners
-3. Middle edges
-4. Yellow cross
-5. Match the cross
-6. Position the corners
-7. Twist the corners
+A letter alone means clockwise, `'` means counterclockwise, and `2` means a half turn.
