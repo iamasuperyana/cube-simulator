@@ -126,14 +126,16 @@
   @keyframes hop { 0% { fill: #dcdcdc; transform: scale(.7); } 45% { fill: var(--ink); transform: scale(1.15); } 100% { fill: var(--yellow); transform: none; } }
   @keyframes say { from { clip-path: inset(0 100% 0 0); transform: translateX(-6px); } to { clip-path: inset(0); } }
   @keyframes glint { from { background-position: 100% 0; } to { background-position: 0 0; } }
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: .75rem 0; }
-  .stats div { padding: 0 .75rem; font-size: .8rem; line-height: 1.35; color: var(--mid); }
+  .stats { display: flex; align-items: center; margin: .75rem 0; min-height: 46px; }
+  .stats div { flex: 1; padding: 0 .75rem; font-size: .8rem; line-height: 1.35; color: var(--mid); }
   .stats div:first-child { padding-left: .1rem; }
   .stats div + div { border-left: 1px solid var(--line); }
+  #raceGo { display: flex; align-items: center; gap: .45rem; min-height: 46px; padding: 0 1rem; font-size: .95rem; font-weight: 600; white-space: nowrap; }
+  #raceGo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
   .stats b { display: block; font-size: 1.2rem; color: var(--ink); font-variant-numeric: tabular-nums; }
   .tools #back { grid-column: 1 / -1; }
   .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin-bottom: .6rem; }
-  .tools.visit { grid-template-columns: repeat(3, 1fr); }
+  .tools.visit { grid-template-columns: repeat(3, 1fr); } .tools.race { grid-template-columns: repeat(2, 1fr); }
   .tools button { padding: .25rem .1rem; font-size: .8rem; line-height: 1.2; }
   .ti { display: block; fill: none; stroke-linecap: round; stroke-linejoin: round; }
   .ti .t0 { fill: #dedede; } .ti .t1 { fill: #222; } .ti .t2 { stroke: #fff; stroke-width: 2.6; }
@@ -240,11 +242,12 @@
       <canvas id="pc" role="img" aria-label="Practice cube in full color. Swipe a layer to turn it, or press U, D, L, R, F or B on a keyboard, with Shift for the other way."></canvas>
       <p class="said" id="said" aria-live="polite"><svg viewBox="0 0 26 26" aria-hidden="true"></svg><span></span></p>
       <div class="stats" aria-live="off">
-        <div>Time<b id="time">0:00.0</b></div><div>Turns<b id="turnCount">0</b></div><div>Best<b id="best">none</b></div>
+        <div>Turns<b id="turnCount">0</b></div><div id="timeBox" hidden>Time<b id="time">0:00.0</b></div><div id="bestBox" hidden>Best time<b id="best">none</b></div>
+        <button id="raceGo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7"/><path d="M12 14V10.500M10 3h4M12 3v4"/></svg>Race the clock</button>
       </div>
       <div class="tools">
         <button id="back" class="main" hidden>Back to my cube</button>
-        <button id="scramble" class="main">Scramble</button><button id="undo">Undo</button><button id="solved">Reset</button><button id="face">Straighten</button>
+        <button id="raceAgain" hidden>New race</button><button id="scramble" class="main">Scramble</button><button id="undo">Undo</button><button id="solved">Reset</button><button id="face">Proper hold</button>
       </div>
       <p class="small" id="pcNote" aria-live="polite">Swipe a layer to turn it. Drag beside the cube to look around.</p>
     </aside>
@@ -279,6 +282,11 @@ const fromFront = (m,n) => { for (let i = 0; i < n; i++) m = m.replace(/[FRBL]/,
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const HOME_VIEW = { yaw:-35, pitch:27 };
+const CARD_SIZE = 6.3;                             // every card shows its cube equally big (a smaller number is a bigger cube)
+/* How things move. glide: gains speed, then slows down. flick: a turn on a magnetic speed cube.
+   It gains speed, slows down, goes about 2 degrees too far, and the magnets pull it back into place */
+const glide = p => p*p*p*(p*(6*p - 15) + 10);
+const flick = p => p < .8 ? glide(p/.8)*1.024 : 1.024 - .024*glide((p-.8)/.2);
 
 // Arrows live on the front side, as points from -1.5 to 1.5
 const arc = dir => Array.from({length:25}, (_,i) => { const a = (215 - i*250/24)*RAD; return [Math.cos(a)*dir, Math.sin(a)]; });
@@ -460,7 +468,8 @@ const PHOTO = (() => {
   return function render(cube) {
     if (lost || gl.isContextLost()) return null;
     if (!ready) setup();
-    const w = cube.canvas.width, h = cube.canvas.height;
+    const fine = cube.spin || cube.gliding ? Math.min(1, 2*cube.w/cube.canvas.width) : 1;      // a little less sharp while it moves, so phones keep up
+    const w = Math.round(cube.canvas.width*fine), h = Math.round(cube.canvas.height*fine);
     if (el.width < w || el.height < h) { el.width = Math.max(el.width,w); el.height = Math.max(el.height,h); }
     gl.viewport(0,0,w,h); gl.enable(gl.SCISSOR_TEST); gl.scissor(0,0,w,h); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const a = cube.yaw*RAD, b = cube.pitch*RAD, k = CAMERA*cube.unit*2;
@@ -508,7 +517,7 @@ class Cube {
   get front() { return ((this.quarter % 4) + 4) % 4; }
 
   /* Turning */
-  turn(moves, kind = 'user', ms = 330) {
+  turn(moves, kind = 'user', ms = this.swipe ? 240 : 330) {
     if (this.shuffling) return Promise.resolve();   // hands off while the cube sets itself up
     return new Promise(done => {
       [].concat(moves).forEach((m,i,all) => this.queue.push({ m, kind, ms, done: i === all.length-1 && done }));
@@ -522,7 +531,7 @@ class Cube {
     const run = this.run, n = AXIS[job.m[0]], end = angle(job.m), ms = calm ? 1 : job.ms, t0 = performance.now();
     const frame = t => {
       if (run !== this.run) return;
-      const p = Math.min(1, Math.max(0, (t-t0)/ms)), e = p*p*(3-2*p);
+      const p = Math.min(1, Math.max(0, (t-t0)/ms)), e = this.swipe ? flick(p) : p*p*(3-2*p);
       if (p < 1) { this.spin = { n, a:end*e }; this.draw(); return requestAnimationFrame(frame); }
       this.spin = null; this.apply(job.m); this.draw(); this.onTurn(job.m, job.kind);
       if (job.done) job.done();
@@ -531,20 +540,20 @@ class Cube {
     requestAnimationFrame(frame);
   }
   /* Turns itself, in quick real turns, from the position in `from` to the one it has now.
-     Halfway through each turn the moving layer takes the colors it needs, so nine turns are enough for any position */
+     Halfway through each turn the moving layer takes the colors it needs, so nine turns are enough for any position. The first turns are slow, the middle ones fast, the last ones slow again */
   async shuffle(from, ready) {
     const goal = twin(this.cubies), run = this.run, dots = this.dots, seq = [...'RULDFRUBD'].map(m => m + (Math.random() < .5 ? "'" : '')), was = [], back = Object.assign(Object.create(Cube.prototype), { cubies:twin(goal) });
     for (let i = seq.length - 1; i >= 0; i--) { back.apply(inverse(seq[i])); was[i] = twin(back.cubies); }
     this.cubies = twin(from); this.dots = null; this.busy = this.shuffling = true; this.draw();
     await ready; if (run !== this.run) return false;
     for (let i = 0; i < seq.length; i++) {
-      const n = AXIS[seq[i][0]], end = angle(seq[i]), ms = 125 + i*9, t0 = performance.now(); let swapped = false;
+      const n = AXIS[seq[i][0]], end = angle(seq[i]), ms = 90 + 6*(i-4)**2, t0 = performance.now(); let swapped = false;
       const swap = () => { swapped = true; const at = c => c.p.map(e => e + 0).join(), now = new Map(was[i].map(c => [at(c), c])); this.cubies = this.cubies.map(c => dot(c.p,n) === 1 ? now.get(at(c)) : c); };
       while (true) {
         const t = await new Promise(requestAnimationFrame); if (run !== this.run) return false;
         const p = Math.min(1, Math.max(0, (t-t0)/ms)); if (p >= .5 && !swapped) swap();
         if (p >= 1) break;
-        this.spin = { n, a:end*p*p*(3-2*p) }; this.draw();
+        this.spin = { n, a:end*flick(p) }; this.draw();
       }
       this.spin = null; this.apply(seq[i]);
     }
@@ -553,14 +562,17 @@ class Cube {
   look(yaw, pitch = HOME_VIEW.pitch, ms = 600) {
     const id = ++this.glide, y0 = this.yaw, p0 = this.pitch, t0 = performance.now();
     if (calm) ms = 1;
+    this.gliding = true;
     const frame = t => {
       if (id !== this.glide) return;
-      const p = Math.min(1, Math.max(0, (t-t0)/ms)), e = p*p*(3-2*p);
+      const p = Math.min(1, Math.max(0, (t-t0)/ms)), e = this.swipe ? glide(p) : p*p*(3-2*p); this.gliding = p < 1;
       this.yaw = y0 + (yaw-y0)*e; this.pitch = p0 + (pitch-p0)*e; this.draw();
       if (p < 1) requestAnimationFrame(frame); else this.onLook();
     };
     requestAnimationFrame(frame);
   }
+  // Yellow on top, green in front, the shorter way round
+  hold() { this.yaw = HOME_VIEW.yaw + ((this.yaw - HOME_VIEW.yaw) % 360 + 540) % 360 - 180; this.look(HOME_VIEW.yaw); }
   straighten() { this.look(HOME_VIEW.yaw - 90*this.quarter); }
 
   /* Drawing */
@@ -675,7 +687,7 @@ class Cube {
       const r = el.getBoundingClientRect(), k = el.width/r.width, x = (e.clientX-r.left)*k, y = (e.clientY-r.top)*k;
       let hit = null;
       if (this.swipe && !this.busy) for (const h of this.hits) if (this.ctx.isPointInPath(h.body, x, y)) hit = h;
-      d = { id:e.pointerId, x:e.clientX, y:e.clientY, hit, mode:null, touch:e.pointerType === 'touch' }; this.glide++;
+      d = { id:e.pointerId, x:e.clientX, y:e.clientY, hit, mode:null, touch:e.pointerType === 'touch' }; this.glide++; this.gliding = false;
     });
     el.addEventListener('pointermove', e => {
       if (!d || e.pointerId !== d.id) return;
@@ -755,16 +767,15 @@ const INTRO = [
       say(`And here is <b>${NAME[b]}</b>, on the opposite side.`);
     }]), caption:() => 'Pick a pair.' },
   { title:'Front, right, top', time:'2 min', text:'The side facing you is the front. The other names follow from it. Hold yellow on top.',
-    setup(c) { c.labels = true; c.scale = 6.6; }, caption:() => 'Press a turn. The arrow shows the way.',
+    setup(c) { c.labels = true; }, caption:() => 'Press a turn. The arrow shows the way.',
     picks: ["L'",'R','U','F','L',"R'","U'","F'"].map(m => [SHORT[m], async (c, say) => {
       if (c.demo) return; c.demo = true; const run = c.run;
       c.straighten(); await wait(calm ? 50 : 620); if (run !== c.run) return; const n = c.front;
       // The arrow is drawn on the green side, so bring that side to the front first
       if (n) { c.look(HOME_VIEW.yaw + 360*Math.round((c.yaw - HOME_VIEW.yaw)/360)); await wait(calm ? 50 : 640); }
-      const f = AXIS[m[0]], layer = new Set(c.cubies.filter(q => dot(q.p,f) === 1).map(q => q.id));
-      c.show = id => layer.has(id); c.labels = false; c.arrow = m; c.draw(); say(`<b>${SAY[m]}</b>.`);
+      c.arrow = m; c.draw(); say(`<b>${SAY[m]}</b>.`);
       await wait(900); c.arrow = null; await c.turn(m, 'demo', 600);
-      await wait(500); c.show = () => true; c.labels = true; c.demo = false; c.draw();
+      c.demo = false;
     }, 'act']) },
   { title:'Raw steel units', time:'30 sec', text:'A mixed cube is a lot to look at. Raw steel is its <b>do not disturb</b> mode. Color: focus here. Steel: not now.',
     setup(c) { MIXED.forEach(m => c.apply(m)); },
@@ -837,7 +848,7 @@ function addCard(host, no, t) {
     <canvas role="img" aria-label="Cube picture for: ${t.title}"></canvas><p class="fig" aria-live="polite"></p><ol class="steps" hidden></ol><div class="pick"></div>
     ${t.alg ? '<div class="end"><button class="try">Try on my cube</button><button class="ok">Got it</button></div>' : ''}`;      // cards to look at need no buttons
   host.append(el);
-  const cube = new Cube(el.querySelector('canvas'), { cardNo:no }), card = { no, id:el.id, el, title:t.title, cube, trick:t.alg ? t : null }; cards.push(card);
+  const cube = new Cube(el.querySelector('canvas'), { cardNo:no, scale:CARD_SIZE }), card = { no, id:el.id, el, title:t.title, cube, trick:t.alg ? t : null }; cards.push(card);
   el.addEventListener('pointerdown', () => setHere(card)); el.addEventListener('focusin', () => setHere(card));
   if (!t.alg) return card;
   el.querySelector('.try').onclick = () => tryOnMine(card);
@@ -864,7 +875,7 @@ INTRO.forEach((t,i) => {
 FLOOR1.forEach((t,i) => {
   const { el, cube } = addCard($('floor1'), `2.${i+1}`, t), fig = el.querySelector('.fig'), steps = el.querySelector('.steps'), moves = t.alg.split(' ');
   const shown = [...CROSS, ...(t.goal === 'corner' ? ['DFR'] : [])];
-  cube.show = id => id.length === 1 || shown.includes(id); cube.scale = 6.3;
+  cube.show = id => id.length === 1 || shown.includes(id);
   steps.hidden = false;
   steps.innerHTML = moves.map(m => `<li aria-label="${SAY[m]}">${turnIcon(m)}</li>`).join('');
   const [play, next, again] = ['Show me','Next turn','Start over'].map(label => { const b = document.createElement('button'); b.textContent = label; el.querySelector('.pick').append(b); return b; });
@@ -945,6 +956,18 @@ const rows = [...document.querySelectorAll('.row')].map(row => {
   prev.onclick = () => row.scrollBy({ left:-step(), behavior: calm ? 'auto' : 'smooth' });
   next.onclick = () => row.scrollBy({ left:step(), behavior: calm ? 'auto' : 'smooth' });
   row.addEventListener('scroll', () => { update(); follow(); }, { passive:true });
+  const texts = [...row.querySelectorAll('.card .text')];     // all cubes of a row start at the same height
+  const level = () => {
+    texts.forEach(t => t.style.minHeight = ''); const at = texts.map(t => t.getBoundingClientRect()), low = Math.ceil(Math.max(...at.map(q => q.bottom)));
+    texts.forEach((t,i) => t.style.minHeight = low - at[i].top + 'px');
+  };
+  if (texts.length) { new ResizeObserver(level).observe(row); if (document.fonts) document.fonts.ready.then(level); level(); }
+  // a cube that leaves the view goes back to the common angle, so every card you swipe to looks the same
+  const away = new IntersectionObserver(es => es.forEach(e => {
+    const c = cards.find(c => c.el === e.target).cube;
+    if (e.intersectionRatio < .6 && !c.spin && (Math.abs(c.yaw - HOME_VIEW.yaw) > .5 || Math.abs(c.pitch - HOME_VIEW.pitch) > .5)) { c.pair = (c.pair || 0) + 1; c.hold(); }
+  }), { root:row, rootMargin:'0px', threshold:[0,.6] });
+  cards.filter(c => row.contains(c.el)).forEach(c => away.observe(c.el));
   new ResizeObserver(update).observe(row); update();
   return { row, block };
 });
@@ -975,8 +998,8 @@ $('bar').onclick = () => { openPractice(false); openContents(!$('contents').clas
 $('contents').onclick = e => { const a = e.target.closest('a'); if (!a) return; openContents(false); const c = cards.find(c => c.no === a.dataset.card); if (c) { e.preventDefault(); go(c); } };
 
 /* ---------- Practice cube ---------- */
-let history = [], count = 0, clock = null, race = false, mission = null;   // mission: the trick being practiced
-let visit = null, parked = null, spent = 0;          // visit: the card being tried. parked: your own cube, waiting. spent: time already on the clock
+let history = [], count = 0, clock = null, mixed = false, mission = null;   // mixed: scrambled and not solved yet. mission: the trick being practiced
+let visit = null, parked = null, racing = false, timed = false;   // visit: the card being tried. parked: your own cube, waiting. racing: race mode is open. timed: this race is not finished
 const mine = new Cube($('pc'), { swipe:true, scale:5.1, onStart:showTurn, onTurn:afterTurn });
 const clockText = ms => `${Math.floor(ms/60000)}:${(ms%60000/1000).toFixed(1).padStart(4,'0')}`;
 const note = t => $('pcNote').textContent = t;
@@ -1001,45 +1024,63 @@ function showStats() {
   const b = store.get('best', null); $('best').textContent = b ? clockText(b) : 'none';
 }
 function stopClock() { if (clock) { clearInterval(clock.timer); const ms = performance.now() - clock.t0; clock = null; return ms; } }
-const snapshot = () => ({ cubies:mine.cubies.map(c => ({ id:c.id, p:[...c.p], faces:c.faces.map(f => ({ n:[...f.n], c:f.c })) })), history:[...history], count, race, spent: clock ? performance.now() - clock.t0 : spent });
+const snapshot = () => ({ cubies:mine.cubies.map(c => ({ id:c.id, p:[...c.p], faces:c.faces.map(f => ({ n:[...f.n], c:f.c })) })), history:[...history], count, mixed });
 function bringBack(s) {
-  mine.copy(s); clearRun(); ({ history, count, race, spent } = s); history = [...history];
-  $('time').textContent = clockText(spent); showStats();
+  mine.copy(s); clearRun(); ({ history, count, mixed = !!s.race } = s); history = [...history]; showStats();
 }
 function keepMine() { store.set('mine', parked || (mine.shuffling || mine.busy && !history.length ? store.get('mine', null) : snapshot())); }
-function showVisit() { $('back').hidden = !parked; $('scramble').hidden = !!parked; document.querySelector('.tools').classList.toggle('visit', !!parked); }
+function showVisit() {                                // which numbers and buttons belong to the moment: your own cube, a card, or a race
+  const own = !parked, hide = { back:own, scramble:!own, raceGo:!own, undo:racing, solved:racing, raceAgain:!racing, timeBox:!racing, bestBox:!racing };
+  for (const id in hide) $(id).hidden = hide[id];
+  $('back').classList.toggle('main', !racing); $('raceAgain').classList.toggle('main', racing && !timed);
+  const tools = document.querySelector('.tools'); tools.classList.toggle('visit', !own && !racing); tools.classList.toggle('race', racing);
+}
 $('back').onclick = () => {
   if (!parked) return;
-  const s = parked, from = twin(mine.cubies); mission = visit = parked = null; mine.dots = null; bringBack(s); mine.look(HOME_VIEW.yaw); showVisit(); keepMine();
-  setUp(from, null, count || race ? 'Your cube, exactly as you left it.' : 'Your own cube again.');
+  const s = parked, from = twin(mine.cubies); mission = visit = parked = null; racing = false; mine.dots = null; bringBack(s); mine.hold(); showVisit(); keepMine();
+  setUp(from, null, count || !mine.isSolved() ? 'Your cube, exactly as you left it.' : 'Your own cube again.');
 };
 addEventListener('pagehide', keepMine);
-function clearRun() { sayTurn(); spent = 0; stopClock(); history = []; count = 0; race = false; $('time').textContent = '0:00.0'; showStats(); }
+function clearRun() { sayTurn(); stopClock(); history = []; count = 0; mixed = timed = false; $('time').textContent = '0:00.0'; showStats(); }
 function afterTurn(m, kind) {
   if (kind === 'scramble') return;
   if (kind === 'undo') count = Math.max(0, count-1); else { history.push(m); count++; }
   if (mission && GOALS[mission.trick.goal](mine)) {
     const card = mission; mission = null; mine.dots = null; markDone(card); setHere(here); note(`You did it! Trick ${card.no} is done. Reset to train it again.`);
   }
-  if (race && !clock) { const t0 = performance.now() - spent; spent = 0; clock = { t0, timer:setInterval(() => $('time').textContent = clockText(performance.now()-t0), 100) }; }
-  if (race && mine.isSolved()) {
-    const ms = stopClock(), best = store.get('best', null); race = false; $('time').textContent = clockText(ms);
-    if (!best || ms < best) store.set('best', Math.round(ms));
-    note(`Solved in ${clockText(ms)} with ${count} turns!`);
-  }
+  if (timed && !clock) { note('Go!'); const t0 = performance.now(); clock = { t0, timer:setInterval(() => $('time').textContent = clockText(performance.now()-t0), 100) }; }
+  if (timed && mine.isSolved()) {
+    const ms = stopClock(), best = store.get('best', null), first = !best || ms < best; timed = false; $('time').textContent = clockText(ms);
+    if (first) store.set('best', Math.round(ms));
+    showVisit(); note(`Solved in ${clockText(ms)} with ${count} turns!${first ? ' Your best time so far.' : ''}`);
+  } else if (mixed && mine.isSolved()) { mixed = false; note(`Solved with ${count} turns!`); }
   showStats(); if (!parked) keepMine();
 }
-$('scramble').onclick = async () => {
-  mission = mine.dots = null; mine.reset(); clearRun(); const run = mine.run, seq = [];
+function mixture() {                                  // 22 random turns
+  const seq = [];
   while (seq.length < 22) { const m = 'URFLDB'[Math.floor(Math.random()*6)] + ['',"'",'2'][Math.floor(Math.random()*3)]; if (!seq.length || seq[seq.length-1][0] !== m[0]) seq.push(m); }
-  note('Mixing.'); sayTurn('Mixing', [...RING, 4]); await mine.turn(seq, 'scramble', 70); if (run !== mine.run) return;
-  race = true; sayTurn(); note('The clock starts with your first turn. Swipe a layer to turn it, drag beside the cube to look around.'); keepMine();
+  return seq;
+}
+$('scramble').onclick = async () => {                 // mixes your cube. No clock, take your time
+  mission = mine.dots = null; mine.reset(); clearRun(); const run = mine.run;
+  note('Mixing.'); sayTurn('Mixing', [...RING, 4]); await mine.turn(mixture(), 'scramble', 70); if (run !== mine.run) return;
+  mixed = true; sayTurn(); note('Mixed. No clock, take your time.'); keepMine();
+};
+/* Race mode: a fresh mix, a clock and a turn counter. Your own cube waits meanwhile */
+$('raceGo').onclick = $('raceAgain').onclick = function startRace() {
+  if (!parked) {
+    while (mine.busy && mine.queue.length) mine.queue.pop();
+    if (mine.busy) return void setTimeout(startRace, 40);
+    parked = snapshot(); keepMine();
+  }
+  const from = twin(mine.cubies); visit = mission = mine.dots = null; mine.reset(); mixture().forEach(m => mine.apply(m)); clearRun();
+  racing = timed = true; showVisit(); mine.hold(); mine.draw(); setUp(from, null, 'Ready? The clock starts with your first turn.');
 };
 $('undo').onclick = () => { if (!mine.busy && history.length) mine.turn(inverse(history.pop()), 'undo'); };
 $('solved').onclick = () => {
   if (visit) return tryOnMine(visit, false);              // while trying a card, Reset goes back to its start
-  mine.dots = null; mine.reset(); clearRun(); mine.look(HOME_VIEW.yaw); note('Solved and ready.'); keepMine(); };
-$('face').onclick = () => mine.straighten();
+  mine.dots = null; mine.reset(); clearRun(); mine.hold(); note('Solved and ready.'); keepMine(); };
+$('face').onclick = () => { mine.hold(); note('Yellow on top, green in front.'); };
 // The cube turns itself from the position it had into the one it should have, in front of your eyes
 async function setUp(from, ready, text) {
   if (calm) return note(text);
@@ -1053,8 +1094,8 @@ function tryOnMine(card, show = true) {              // show: rise and set itsel
     parked = snapshot(); keepMine();
   }
   const from = twin(mine.cubies), text = `Trick ${card.no}: ${card.title}. Swipe to move the dotted piece. Your own cube is safe.`;
-  visit = mission = card; mine.dots = null; showVisit(); setTrick(mine, card.trick); clearRun();
-  const rise = openPractice(true, HOME_VIEW.yaw); if (!rise) mine.look(HOME_VIEW.yaw);
+  visit = mission = card; racing = false; mine.dots = null; showVisit(); setTrick(mine, card.trick); clearRun();
+  const rise = openPractice(true, HOME_VIEW.yaw); if (!rise) mine.hold();
   if (show) setUp(rise ? rise.from : from, rise && rise.done, text); else note(text);
 }
 /* Opens the practice cube on a phone. The little cube leaves its button, grows, and lands in its place */
@@ -1064,7 +1105,7 @@ function openPractice(on, yaw = mine.yaw) {
   panel.classList.toggle('open', on); $('openCube').hidden = on; if (!on) return mirror();
   endTip(); try { localStorage.setItem('cube-grabbed','1'); } catch {} openContents(false); mine.fit();
   if (!fly) return;
-  const [r, k] = start, ms = 800, box = panel.getBoundingClientRect(), q = mine.canvas.getBoundingClientRect(), grow = { duration:ms, easing:'cubic-bezier(.35,.05,.2,1)' };
+  const [r, k] = start, ms = 650, box = panel.getBoundingClientRect(), q = mine.canvas.getBoundingClientRect(), grow = { duration:ms, easing:'cubic-bezier(.35,.05,.2,1)' };
   const x = r.left + r.width/2 - q.left - q.width/2, y = r.top + r.height/2 - q.top - q.height/2;
   mine.canvas.style.cssText = 'position:relative; z-index:2; background:none';
   panel.animate([{ clipPath:`inset(${r.top-box.top}px ${box.right-k.right}px ${box.bottom-k.bottom}px ${k.left-box.left}px round 28px)` }, { clipPath:'inset(-30px 0px 0px 0px round 12px)' }], grow);
@@ -1073,8 +1114,8 @@ function openPractice(on, yaw = mine.yaw) {
   const turnBy = ((mini.yaw - yaw) % 360 + 540) % 360 - 180, pitch = mine.pitch;
   mine.yaw = yaw + turnBy; mine.pitch = mini.pitch; mine.glow = 0; mine.look(yaw, pitch, ms);
   const done = new Promise(ok => { const t0 = performance.now(), frame = t => {
-    mine.glow = Math.min(1, Math.max(0, ((t-t0)/ms - .5)*2)); mine.draw();
-    if (mine.glow < 1) return requestAnimationFrame(frame); mine.canvas.style.cssText = ''; ok();
+    mine.glow = Math.min(1, Math.max(0, ((t-t0)/ms - .5)*2)); if (!mine.gliding) mine.draw();
+    if (mine.glow < 1) return requestAnimationFrame(frame); mine.canvas.style.cssText = ''; mine.draw(); ok();
   }; requestAnimationFrame(frame); });
   return { from:twin(mini.cubies), done };
 }
@@ -1112,7 +1153,7 @@ if (document.fonts) document.fonts.ready.then(() => cards.forEach(c => c.cube.dr
 
 /* ---------- Start where the reader stopped ---------- */
 showStats(); sayTurn();
-try { const s = store.get('mine', null); if (s && s.cubies.length === 26 && (s.count || s.race)) { bringBack(s); note('Your cube, exactly as you left it.'); mirror(); } } catch {}
+try { const s = store.get('mine', null); if (s && s.cubies.length === 26) { bringBack(s); if (count || !mine.isSolved()) note('Your cube, exactly as you left it.'); mirror(); } } catch {}
 const saved = cards.find(c => c.no === store.get('here', '1.1')) || cards[0];
 setHere(saved);
 if (saved !== cards[0] && !location.hash) requestAnimationFrame(() => go(saved, 'instant'));
