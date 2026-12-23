@@ -243,7 +243,7 @@
 <script>
 /* ---------- Cube: x = right, y = up, z = towards you ---------- */
 const PAINT = { U:'#d39f1e', D:'#efe6d4', L:'#741a1e', R:'#bb5424', F:'#1f5130', B:'#17294b' };   // Deep earth
-const FINISH = { rough:.5, shine:.8, grain:.8, brush:0 };   // rough: 0 is a mirror, 1 is fully matte; steel brush: 0 circles, 1 diagonal, 2 straight down
+const FINISH = { rough:.5, shine:.8, grain:.8, brush:3, inlay:1 };   // rough: 0 is a mirror, 1 is fully matte; steel brush: 0 circles, 1 diagonal, 2 straight down, 3 satin like a steel cup; inlay: 1 is matte ceramic color set into a steel frame, 0 is color all over
 const LIGHT_HOME = [-.45,.35], lampSpot = ([x,y]) => [x*6.4, 3.8 + y*2.2, -2.5];   // the lamp hangs behind the cube
 const NAME = { U:'yellow', D:'white', L:'red', R:'orange', F:'green', B:'blue' };
 const GRAY = '#8b8d90', BODY = '#111', INSIDE = '#5c5c5c';   // INSIDE shows only while a layer turns
@@ -318,7 +318,7 @@ const PHOTO = (() => {
     }`;
   const FS = `
     precision highp float;
-    uniform vec4 cam; uniform float isFloor, rough, shine, grain, brush; uniform vec3 lampAt;
+    uniform vec4 cam; uniform float isFloor, rough, shine, grain, brush, inlay; uniform vec3 lampAt;
     varying vec3 p, n, stage, rest, body, home, own, paint, t1, t2;
     float edge(float x, float half_, float soft) { return smoothstep(half_ + soft, half_ - soft, abs(x)); }
     float lamp(vec3 d, vec3 dir, vec3 u, vec2 size, float soft) {       // a rectangular studio light
@@ -327,6 +327,7 @@ const PHOTO = (() => {
     }
     float dust(vec3 q) { q = fract(q*vec3(.1031,.1030,.0973)); q += dot(q, q.yxz + 33.33); return fract((q.x + q.y)*q.z); }
     float speck(vec3 q) { return dust(floor(q*62.) + 40.)*.6 + dust(floor(q*31.) + 90.)*.4 - .5; }
+    float fine(vec3 q) { return dust(floor(q*118.) + 40.)*.55 + dust(floor(q*59.) + 90.)*.45 - .5; }   // the fine eggshell surface of a ceramic coating
     float hair(float across, float along, float seed) {                  // one brush line: thin across, long and uneven along
       float row = floor(across), t = along + dust(vec3(row, seed, 3.))*9., k = floor(t);
       return mix(dust(vec3(row, k + 50., seed)), dust(vec3(row, k + 51., seed)), smoothstep(0.,1.,t - k)) - .5;
@@ -337,6 +338,12 @@ const PHOTO = (() => {
       v += 1.2*lamp(d, vec3(-1.,.25,.75), vec3(0.,1.,0.), vec2(.9,.22), soft);
       v += .9*lamp(d, vec3(1.,.35,.5), vec3(0.,1.,0.), vec2(.8,.12), soft);
       return v;
+    }
+    // What satin steel mirrors: a soft room with broad bright and dark bands. The bands slide when the lamp moves
+    float bands(vec3 d) {
+      float x = d.x - lampAt.x*.055, v = .30 + .13*d.y;
+      v += .62*exp(-pow((x + .42)/.17, 2.)) + .42*exp(-pow((x - .30)/.20, 2.)) + .30*exp(-pow((x - .86)/.12, 2.));
+      return v - .13*exp(-pow((x + .08)/.13, 2.)) - .10*exp(-pow((x - .60)/.10, 2.));
     }
     float box(float x, float s) { return clamp(.5*(tanh_((1.46+x)/s) + tanh_((1.46-x)/s)), 0., 1.); }
     void main() {
@@ -354,17 +361,32 @@ const PHOTO = (() => {
       if (other < mine - .0005) discard;
       float g = speck(rest + 3.)*grain;
       vec3 N = normalize(normalize(n) + grain*.09*vec3(speck(rest + 5.), speck(rest + 8.), speck(rest + 11.)));
-      float steel = paint.r < 0. ? 1. : 0., lines = 0.; vec3 comb = vec3(0.);
+      float metal = paint.r < 0. ? 1. : 0., base_dark = 1., lip = 0.; vec2 outward = vec2(0.);
+      vec2 pq = vec2(abs(own.x) > .5 ? p.z : p.x, abs(own.y) > .5 ? p.z : p.y), hq = vec2(abs(own.x) > .5 ? home.z : home.x, abs(own.y) > .5 ? home.z : home.y);
+      if (inlay > .5 && metal < .5) {                                      // color set into a steel frame
+        bool big = pq.x*hq.x < .001 && pq.y*hq.y < .001; float c = big ? .33 : .058; vec2 e = abs(pq) - (${H} - c);
+        float rim = c - length(max(e, 0.)) - min(max(e.x, e.y), 0.);
+        outward = (e.x > 0. && e.y > 0. ? normalize(e) : e.x > e.y ? vec2(1.,0.) : vec2(0.,1.))*vec2(pq.x < 0. ? -1. : 1., pq.y < 0. ? -1. : 1.);
+        metal = max(smoothstep(.088, .076, rim), smoothstep(.02, .035, mine));
+        lip = smoothstep(.056, .070, rim)*step(mine, .03);                 // the steel rounds down into the pocket
+        base_dark = smoothstep(.080, .108, rim);                           // the color lies a little deeper, so its edge is in shade
+      }
+      vec3 flatN = N, color = vec3(0.);
+      for (int pass = 0; pass < 2; pass++) {                               // color first, then steel, blended for a clean edge
+      float steel = pass == 0 ? 0. : 1., part = pass == 0 ? 1. - metal : metal, lines = 0.; vec3 comb = vec3(0.);
+      if (part < .004) continue;
+      N = pass == 0 && inlay > .5 ? normalize(normalize(n) + grain*(.10*vec3(fine(rest + 5.), fine(rest + 8.), fine(rest + 11.)))) : flatN;
       if (steel > .5) {
         vec2 q = vec2(abs(own.x) > .5 ? rest.z : rest.x, abs(own.y) > .5 ? rest.z : rest.y), dir; float across, along;
         if (brush < .5) { across = length(q); along = atan(q.y, q.x)*1.6; dir = q/max(across, .001); }            // circles around each center, like a turned knob
         else if (brush < 1.5) { dir = vec2(.7071, .7071); across = dot(q, dir) + 3.; along = dot(q, vec2(-dir.y, dir.x)); }   // diagonal
-        else { dir = vec2(1., 0.); across = q.x + 3.; along = q.y; }                                             // straight down
+        else if (brush < 2.5) { dir = vec2(1., 0.); across = q.x + 3.; along = q.y; }                                             // straight down
+        if (brush > 2.5) { dir = vec2(0., 1.); across = q.y + 3.; along = q.x*.8; }                              // satin: very fine lines, side to side
         lines = hair(across*104. + 300., along*2.2 + 20., 1.)*.65 + hair(across*47. + 300., along*1.1 + 20., 7.)*.35;
         comb = t1*dir.x + t2*dir.y;
-        N = normalize(normalize(n) + comb*lines*.13);
+        N = normalize(normalize(n) + comb*lines*(brush > 2.5 ? .05 : .13) - (t1*outward.x + t2*outward.y)*lip*.55);
       }
-      vec3 base = mix(steel > .5 ? vec3(.115,.12,.128)*(1. + lines*.34) : paint, vec3(.014), smoothstep(${CAP} - .012, ${CAP} + .012, mine));
+      vec3 base = mix(steel > .5 ? (brush > 2.5 ? vec3(.070,.066,.061) : vec3(.115,.12,.128))*(1. + lines*.34) : paint*mix(.42, 1., base_dark), vec3(.014), smoothstep(${CAP} - .012, ${CAP} + .012, mine));
       base *= mix(.78, 1., smoothstep(.0,.009, other - mine));             // fine seam where two colors meet
       float up = max(dot(normalize(body), own), 0.), open = smoothstep(.46,.0,mine);
       float ao = mix(mix(.16, .58, open*open), 1., smoothstep(.0,.85,up));      // darker down in the gaps
@@ -378,12 +400,23 @@ const PHOTO = (() => {
       vec3 light = vec3(1.,.985,.96)*key*1. + vec3(.97,.985,1.)*(fill*.36 + max(dot(S, normalize(vec3(-.5,.25,.85))), 0.)*.34 + .33);
       light += vec3(1.,.96,.88)*pow(1. - max(dot(S,V), 0.), 3.)*smoothstep(-.35,.6,dot(S, normalize(k1)))*1.1;   // glowing rim
       light += vec3(.62)*max(-S.y, 0.)*smoothstep(.0,.35,-cam.w);                       // a lamp from below when you look from below
-      vec3 color = base*light*ao;
+      vec3 lit = base*light*ao;
       vec3 D = reflect(-V, S); float f = .04 + .96*pow(1. - max(dot(S,V),0.), 5.)*(1. - rough*.75);
-      color += room(D, .04 + rough*1.1)*f*shine*ao;
+      lit += room(D, .04 + rough*1.1)*f*shine*ao*(1. - inlay*(1. - steel)*.45);
       if (steel > .5) {                                                    // brushed metal smears each reflection across its lines
+        if (brush > 2.5) {
+          // each piece is very slightly domed, so the bands of light bend across it as they do on a cup
+          vec3 dome = t1*pq.x*.62 + t2*pq.y*.16; dome = vec3(dome.x*cam.x + dome.z*cam.y, dome.y, dome.z*cam.x - dome.x*cam.y);
+          vec3 M = reflect(-V, normalize(S + dome*step(mine, .05)));
+          float scratch = smoothstep(.485, .5, hair(pq.y*70. + pq.x*9. + 300., pq.x*3. + 20., 23.))*.10;
+          float soft_ = 0.; for (int i = -1; i <= 1; i++) soft_ += bands(normalize(M + vec3(float(i)*.10, 0., 0.)));
+          lit += vec3(1.,.955,.895)*(soft_*.333*(.60 + lines*.10) + room(M, .5)*.07 + scratch)*mix(ao, 1., .1)*step(mine, ${CAP});
+        } else {
         float glow = 0.; for (int i = -2; i <= 2; i++) glow += room(reflect(-V, normalize(S + smear*float(i)*.17)), .3);
-        color += vec3(.93,.965,1.)*glow*.2*(.33 + lines*.1)*mix(ao, 1., .12)*step(mine, ${CAP});
+        lit += vec3(.93,.965,1.)*glow*.2*(.33 + lines*.1)*mix(ao, 1., .12)*step(mine, ${CAP});
+        }
+      }
+      color += lit*part;
       }
       color = color/(1. + max(max(color.r,color.g),color.b)*.2)*1.12;
       color = max(mix(vec3(dot(color, vec3(.3,.59,.11))), color, 1.03), 0.);
@@ -396,7 +429,7 @@ const PHOTO = (() => {
     gl.attachShader(pr,s);
   }
   gl.linkProgram(pr); if (!gl.getProgramParameter(pr,gl.LINK_STATUS)) return null;
-  const U = {}; for (const k of ['axis','spin','cam','zoom','isFloor','rough','shine','col','grain','lampAt','brush']) U[k] = gl.getUniformLocation(pr,k);
+  const U = {}; for (const k of ['axis','spin','cam','zoom','isFloor','rough','shine','col','grain','lampAt','brush','inlay']) U[k] = gl.getUniformLocation(pr,k);
   let ready = false, lost = false;
   const setup = () => {
     gl.useProgram(pr);
@@ -416,7 +449,7 @@ const PHOTO = (() => {
     gl.viewport(0,0,w,h); gl.enable(gl.SCISSOR_TEST); gl.scissor(0,0,w,h); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const a = cube.yaw*RAD, b = cube.pitch*RAD, k = CAMERA*cube.unit*2;
     gl.uniform4f(U.cam, Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)); gl.uniform2f(U.zoom, k/cube.w, k/cube.h);
-    gl.uniform1f(U.rough, FINISH.rough); gl.uniform1f(U.shine, FINISH.shine); gl.uniform1f(U.grain, FINISH.grain); gl.uniform1f(U.brush, FINISH.brush); gl.uniform3f(U.lampAt, ...lampSpot(cube.sun));
+    gl.uniform1f(U.rough, FINISH.rough); gl.uniform1f(U.shine, FINISH.shine); gl.uniform1f(U.grain, FINISH.grain); gl.uniform1f(U.brush, FINISH.brush); gl.uniform1f(U.inlay, FINISH.inlay); gl.uniform3f(U.lampAt, ...lampSpot(cube.sun));
     const still = [1,0,0,0,1,0,0,0,1], s = cube.spin, turned = s && [[1,0,0],[0,1,0],[0,0,1]].flatMap(v => rotate(v,s.n,s.a));
     if (b > .02) { gl.uniform1f(U.isFloor,1); gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,floorAt*2); gl.depthMask(true); gl.enable(gl.CULL_FACE); }
     gl.uniform1f(U.isFloor,0);
@@ -693,7 +726,7 @@ const INTRO = [
       await wait(900); c.arrow = null; await c.turn(m, 'demo', 600);
       await wait(500); c.show = () => true; c.labels = true; c.demo = false; c.draw();
     }, 'act']) },
-  { title:'What gray means', time:'30 sec', text:'A mixed cube is a lot to look at. So we turn some pieces gray. Gray means: ignore this for now.',
+  { title:'What gray means', time:'30 sec', text:'A mixed cube is a lot to look at. So we turn some pieces plain gray steel, with no color. Plain gray means: ignore this for now.',
     setup(c) { MIXED.forEach(m => c.apply(m)); },
     picks:[
       ['All colors', c => { c.show = () => true; return 'Where do you look first? Hard to say.'; }],
