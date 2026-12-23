@@ -98,13 +98,13 @@
   .plan span { font-size: .85rem; color: var(--mid); }
   .plan h3 { font-size: 1.25rem; line-height: 1.25; letter-spacing: -.01em; margin-top: .4rem; }
   .plan span:last-child { margin-top: auto; }
-  .story { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column; }
-  .story .photo { aspect-ratio: 1 / .92; background: linear-gradient(160deg, #f3f1ec, #e3dfd6); display: grid; place-items: center; color: #8d877a; font-size: .85rem; text-align: center; }
-  .story .photo svg { width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; display: block; margin: 0 auto .4rem; }
-  .story div:last-child { padding: 1rem 1.1rem 1.2rem; }
-  .story span { font-size: .85rem; color: var(--mid); }
-  .story h3 { font-size: 1.5rem; line-height: 1.15; letter-spacing: -.02em; margin: .25rem 0 .4rem; }
-  .story p { color: var(--mid); line-height: 1.45; }
+  .resource { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; display: flex; flex-direction: column; }
+  .resource .photo { aspect-ratio: 1 / .92; background: linear-gradient(160deg, #f3f1ec, #e3dfd6); display: grid; place-items: center; color: #8d877a; font-size: .85rem; text-align: center; }
+  .resource .photo svg { width: 84px; height: 84px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  .resource div:last-child { padding: 1rem 1.1rem 1.2rem; }
+  .resource span { font-size: .85rem; color: var(--mid); }
+  .resource h3 { font-size: 1.5rem; line-height: 1.15; letter-spacing: -.02em; margin: .25rem 0 .4rem; }
+  .resource p { color: var(--mid); line-height: 1.45; }
   .legal { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; font-size: .95rem; color: var(--mid); }
 
   /* Practice cube */
@@ -228,9 +228,9 @@
         <div class="row" id="floor3"></div>
       </section>
       <section class="block" id="p5">
-        <div class="headline"><div><h2>5. Stories</h2><p class="lead">Two to three minutes each. In preparation.</p></div>
+        <div class="headline"><div><h2>5. Resources</h2><p class="lead">Things to print, look up and use. In preparation.</p></div>
           <div class="move"><button class="prev" aria-label="Earlier cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span></span><button class="next" aria-label="More cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
-        <div class="row" id="stories"></div>
+        <div class="row" id="resources"></div>
       </section>
     </main>
 
@@ -881,16 +881,21 @@ const PARTS = [
   ['p1','1','Basic principles'], ['p2','2','Floor 1'],
   ['p3','3','Floor 2', ['Find an edge without yellow','Match it to its center','Slide it in, right','Slide it in, left','Free a stuck edge']],
   ['p4','4','Floor 3', ['Yellow line','Yellow corner shape','Yellow dot','Match the sides','Swap edges','Move corners','Twist corners','Finish']],
-  ['p5','5','Stories', [['Who invented it?','The person, the year and the first cube.'],['The name and the money','A trademark, and what it earned.'],['Records and players','How fast people really are.'],['Popular where?','The cube around the world, country by country.'],
-    ['The cube in the USA','Competitions, then and now.'],['The cube in Canada','Competitions, then and now.'],['The cube in the UK','Competitions, then and now.'],['The cube in Japan','Competitions, then and now.'],['The cube in India','Competitions, then and now.'],['The cube in Russia','Competitions, then and now.'],
-    ['How cubes are made','From plastic to a cube that turns.'],['The most expensive cube','Who sold it, and for how much.'],['A special 3x3','One cube worth knowing, and where to buy it.'],['A good cube to buy','A solid choice, and why.'],['Free spot','For your next idea.'],['Free spot','For your next idea.']]],
+  ['p5','5','Resources', [      // name, one line, what kind of thing it is, icon
+    ['Cheat sheet','All tricks on one page, to print.','PDF','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'],
+    ['All moves','Every turn, with its name and a picture.','Pictures','<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path d="M20 3v4h-4"/>'],
+    ['Word list','Center, edge, corner. Cube words made easy.','2 min','<path d="M12 6c-2-1.500-5-2-8-2v14c3 0 6 .500 8 2 2-1.500 5-2 8-2V4c-3 0-6 .500-8 2z"/><path d="M12 6v14"/>'],
+    ['Questions','Stuck? The most common problems, with answers.','Look up','<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M10 9a2 2 0 1 1 2.700 1.900c-.5.200-.7.500-.7 1.100M12 13.900v.1"/>'],
+    ['Which cube to buy','Good first cubes, and why.','Shop links, marked as ads','<path d="M5 8h14l-1 12H6z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>'],
+    ['Cube care','Keep your cube clean, smooth and fast.','2 min','<path d="M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11z"/>'],
+    ['Tools','A timer and scrambles to train with.','Use online','<circle cx="12" cy="14" r="7"/><path d="M12 14V10M10 3h4M12 3v4"/>'],
+    ['Videos and links','A few good ones, checked by us.','Links','<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>']]],
   ['p7','6','Legal'],
 ];
 $('contents').innerHTML = '<h2>Contents</h2><ol>' + PARTS.map(([id,no,name]) => `<li class="part"><a href="#${id}"><span>${no}</span><span>${name}</span></a>${cards.some(c => c.no[0] === no)
   ? '<ol>' + cards.filter(c => c.no[0] === no).map(c => `<li><a href="#${c.id}" data-card="${c.no}"><span>${c.no}</span><span>${c.title}</span></a></li>`).join('') + '</ol>' : ''}</li>`).join('') + '</ol>';
-const PICTURE = '<div class="photo"><div><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.500" cy="10" r="1.600"/><path d="M4 17l5-4 3.500 2.700L16 12l5 4.500"/></svg>Picture</div></div>';
 for (const [id,no,,list] of PARTS) if (list) document.querySelector(`#${id} .row`).innerHTML = list.map((t,i) => id === 'p5'
-  ? `<article class="story">${PICTURE}<div><span>${no}.${i+1} · 2 to 3 min</span><h3>${t[0]}</h3><p>${t[1]}</p></div></article>`
+  ? `<article class="resource"><div class="photo"><svg viewBox="0 0 24 24" aria-hidden="true">${t[3]}</svg></div><div><span>${no}.${i+1} · ${t[2]}</span><h3>${t[0]}</h3><p>${t[1]}</p></div></article>`
   : `<article class="plan"><span>${no}.${i+1}</span><h3>${t}</h3><span>In preparation</span></article>`).join('');
 
 let here = cards[0];
