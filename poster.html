@@ -743,11 +743,11 @@ const INTRO = [
       await wait(900); c.arrow = null; await c.turn(m, 'demo', 600);
       await wait(500); c.show = () => true; c.labels = true; c.demo = false; c.draw();
     }, 'act']) },
-  { title:'What gray means', time:'30 sec', text:'A mixed cube is a lot to look at. So we turn some pieces plain gray steel, with no color. Plain gray means: ignore this for now.',
+  { title:'Raw steel units', time:'30 sec', text:'A mixed cube is a lot to look at. Raw steel is its <b>do not disturb</b> mode. Color: focus here. Steel: not now.',
     setup(c) { MIXED.forEach(m => c.apply(m)); },
     picks:[
       ['All colors', c => { c.show = () => true; return 'Where do you look first? Hard to say.'; }],
-      ['Only what matters', c => { c.show = id => id.length === 1 || (id.length === 2 && id.includes('D')); return 'Same cube. Now you see only the centers and the <b>4 white edges</b>.'; }],
+      ['With raw steel', c => { c.show = id => id.length === 1 || (id.length === 2 && id.includes('D')); return 'Same cube. Now you see what to focus on: the centers and the <b>4 white edges</b>.'; }],
     ], start:0 },
   { title:'Build it like a house', time:'1 min', text:'Nobody solves it color by color. You build it floor by floor, and protect what is done.',
     picks:[
@@ -806,16 +806,17 @@ const store = {
   get(k, or) { try { return JSON.parse(localStorage.getItem('cube-' + k)) ?? or; } catch { return or; } },
   set(k, v) { try { localStorage.setItem('cube-' + k, JSON.stringify(v)); } catch {} },
 };
-const done = new Set(store.get('done', [])), times = store.get('times', {}), cards = [];
+const done = new Set(store.get('done', []).filter(no => no[0] !== '1')), times = store.get('times', {}), cards = [];
 function addCard(host, no, t) {
   const el = document.createElement('article');
   el.className = 'card'; el.id = 'c' + no.replace('.','-');
   el.innerHTML = `<div class="top"><span>${no}</span><span class="tick"></span><span>${t.time || '1 min'}</span></div><h3>${t.title}</h3><p class="text">${t.text}</p>
     <canvas role="img" aria-label="Cube picture for: ${t.title}"></canvas><p class="fig" aria-live="polite"></p><ol class="steps" hidden></ol><div class="pick"></div>
-    <div class="end"><button class="try">Try on my cube</button><button class="ok">Got it</button></div>`;
+    ${t.alg ? '<div class="end"><button class="try">Try on my cube</button><button class="ok">Got it</button></div>' : ''}`;      // cards to look at need no buttons
   host.append(el);
   const cube = new Cube(el.querySelector('canvas'), { cardNo:no }), card = { no, id:el.id, el, title:t.title, cube, trick:t.alg ? t : null }; cards.push(card);
   el.addEventListener('pointerdown', () => setHere(card)); el.addEventListener('focusin', () => setHere(card));
+  if (!t.alg) return card;
   el.querySelector('.try').onclick = () => tryOnMine(card);
   el.querySelector('.ok').onclick = () => {
     markDone(card); const next = cards[cards.indexOf(card)+1];
