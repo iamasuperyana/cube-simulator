@@ -137,7 +137,7 @@
   .ti { display: block; fill: none; stroke-linecap: round; stroke-linejoin: round; }
   .ti .t0 { fill: #dedede; } .ti .t1 { fill: #222; } .ti .t2 { stroke: #fff; stroke-width: 2.6; }
 
-  #bar, #openCube, #closeCube { display: none; }
+  #bar, #openCube, #closeCube, #tip { display: none; }
 
   @media (min-width: 1000px) {
     .page { padding: 2rem 2.5rem; }
@@ -147,7 +147,7 @@
     main > .block:first-child { border-top: 0; padding-top: 0; }
   }
   @media (max-width: 999px) {
-    body { padding-bottom: 90px; }
+    body { padding-bottom: 110px; }
     #bar {
       position: sticky; top: 0; z-index: 5; display: flex; align-items: center; width: 100%; height: var(--bar);
       background: var(--bg); padding: 0 1.25rem; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; gap: .75rem; outline-offset: -4px;
@@ -162,11 +162,24 @@
     .card canvas { height: 290px; }
     .row { margin-inline: -1.25rem; padding-inline: 1.25rem; scroll-padding-inline: 1.25rem; }
     .headline { flex-wrap: wrap; } .headline .move { margin-left: auto; }
-    #openCube {
-      display: block; position: fixed; z-index: 7; left: 0; right: 0; bottom: 0; width: 100%; background: var(--bg); border: 0; border-top: 1px solid var(--line); border-radius: 0;
-      min-height: 56px; padding: .4rem 1rem calc(.4rem + env(safe-area-inset-bottom)); font-weight: 700; outline-offset: -4px;
+    #openCube {                                      /* floating button with the little turning cube */
+      display: flex; align-items: center; gap: .6rem; position: fixed; z-index: 7; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
+      height: 56px; padding: 0 1.6rem 0 .7rem; border-radius: 28px; font-size: 1.15rem; font-weight: 700; white-space: nowrap;
+      color: var(--ink); background: rgba(250,250,250,.94); border: 1px solid rgba(255,255,255,.85); box-shadow: 0 8px 26px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.07);
     }
-    #openCube::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--yellow); margin-right: .55rem; vertical-align: -1px; }
+    @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {      /* frosted glass, the page shines through softly */
+      #openCube { background: linear-gradient(rgba(255,255,255,.76), rgba(240,241,243,.64)); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); }
+    }
+    #tip {                                           /* speech bubble above the button, once per visit */
+      display: flex; align-items: center; position: fixed; z-index: 7; left: 50%; bottom: calc(1rem + 56px + 32px + env(safe-area-inset-bottom)); transform: translate(-50%, 10px) scale(.96); transform-origin: 30% 100%;
+      background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.18); opacity: 0; visibility: hidden; transition: opacity .6s, transform .6s, visibility .6s; white-space: nowrap;
+    }
+    #tip.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+    #tip::after { content: ''; position: absolute; left: 50px; bottom: -8px; width: 14px; height: 14px; background: #fff; border: solid var(--line); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+    #tip button { border: 0; background: none; min-height: 60px; }
+    #tipGo { padding: .6rem .2rem .6rem 1.1rem; text-align: left; line-height: 1.35; } #tipGo b { display: block; font-size: 1.1rem; }
+    #tipNo { width: 46px; padding: 0; color: var(--mid); font-size: 1.3rem; }
+    #openCube canvas { width: 76px; height: 76px; margin: -22px 0 -4px; pointer-events: none; }
     #practice {
       display: none; position: fixed; z-index: 8; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--line); border-radius: var(--r) var(--r) 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.1);
       padding: .8rem 1.25rem calc(.9rem + env(safe-area-inset-bottom)); max-height: 94vh; overflow: auto;
@@ -175,7 +188,7 @@
     #practice canvas { height: min(350px, 44vh); }
     #closeCube { display: block; }
   }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } button, .card { transition: none; } .said span, .said.busy rect.on { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } button, .card, #tip { transition: none; } .said span, .said.busy rect.on { animation: none; } }
 </style>
 </head>
 <body>
@@ -238,7 +251,8 @@
   <footer class="block" id="p7"><h2>Legal</h2><p class="lead small">In preparation.</p>
     <ul class="legal"><li>Legal notice</li><li>Privacy</li><li>Ad notice</li><li>Trademarks</li><li>Contact</li></ul></footer>
 </div>
-<button id="openCube" class="main">Practice cube</button>
+<button id="openCube" aria-label="Grab the cube: open the practice cube"><canvas aria-hidden="true"></canvas>Grab the cube</button>
+<div id="tip" role="status"></div>
 
 <script>
 /* ---------- Cube: x = right, y = up, z = towards you ---------- */
@@ -451,7 +465,8 @@ const PHOTO = (() => {
     gl.uniform4f(U.cam, Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)); gl.uniform2f(U.zoom, k/cube.w, k/cube.h);
     gl.uniform1f(U.rough, FINISH.rough); gl.uniform1f(U.shine, FINISH.shine); gl.uniform1f(U.grain, FINISH.grain); gl.uniform1f(U.brush, FINISH.brush); gl.uniform1f(U.inlay, FINISH.inlay); gl.uniform3f(U.lampAt, ...lampSpot(cube.sun));
     const still = [1,0,0,0,1,0,0,0,1], s = cube.spin, turned = s && [[1,0,0],[0,1,0],[0,0,1]].flatMap(v => rotate(v,s.n,s.a));
-    if (b > .02) { gl.uniform1f(U.isFloor,1); gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,floorAt*2); gl.depthMask(true); gl.enable(gl.CULL_FACE); }
+    if (cube.bare) { gl.uniform1f(U.grain, .15); gl.uniform1f(U.brush, 3); }   // tiny cube: no fine grain, it would flicker
+    if (b > .02 && !cube.bare) { gl.uniform1f(U.isFloor,1); gl.disable(gl.CULL_FACE); gl.depthMask(false); gl.drawElements(gl.TRIANGLES,6,gl.UNSIGNED_SHORT,floorAt*2); gl.depthMask(true); gl.enable(gl.CULL_FACE); }
     gl.uniform1f(U.isFloor,0);
     for (const c of cube.cubies) for (const f of c.faces) if (f.c) col.set(rgb(cube.show(c.id,f.c,c) ? PAINT[f.c] : STEEL), SLOT[slotKey(c.p.map(v => v + 0), f.n.map(v => v + 0))]*3);
     gl.uniform3fv(U.col, col); gl.uniform3fv(U.axis, s ? s.n : [0,0,0]); gl.uniformMatrix3fv(U.spin, false, s ? turned : still);
@@ -540,7 +555,8 @@ class Cube {
     if (!this.w || !this.near) return;               // cubes far off screen wait until they come close
     const { ctx, spin } = this; ctx.clearRect(0,0,this.w,this.h); ctx.lineJoin = ctx.lineCap = 'round'; this.hits = [];
     const photo = PHOTO && PHOTO(this);
-    if (photo) {                                     // a soft glow on the wall behind, where the lamp is
+    if (photo && this.bare) ctx.drawImage(photo.el, 0, photo.top, photo.w, photo.h, 0, 0, this.w, this.h);
+    else if (photo) {                                // a soft glow on the wall behind, where the lamp is
       const gx = this.w*(.5 + this.sun[0]*.42), gy = this.h*(.3 - this.sun[1]*.2), glow = ctx.createRadialGradient(gx,gy,0,gx,gy,Math.max(this.w,this.h)*.95);
       glow.addColorStop(0,'#ffffff'); glow.addColorStop(.35,'#f8f7f5'); glow.addColorStop(1,'#e2e1df'); ctx.fillStyle = glow; ctx.fillRect(0,0,this.w,this.h);
       ctx.drawImage(photo.el, 0, photo.top, photo.w, photo.h, 0, 0, this.w, this.h);
@@ -1007,8 +1023,24 @@ function tryOnMine(card) {
 }
 function openPractice(on) {
   if (!narrow.matches) return;
-  $('practice').classList.toggle('open', on); $('openCube').hidden = on; if (on) { openContents(false); mine.fit(); }
+  $('practice').classList.toggle('open', on); $('openCube').hidden = on; if (on) { endTip(); try { localStorage.setItem('cube-grabbed','1'); } catch {} openContents(false); mine.fit(); }
 }
+/* The little cube on the button: a quarter turn, a short rest, and again. It stands still while nobody can see it */
+const mini = Object.assign(Object.create(Cube.prototype), { canvas:$('openCube').querySelector('canvas'), scale:4.9, show:() => true, bare:true, near:true, glide:0, sun:[...LIGHT_HOME], onLook(){}, onStart(){}, onTurn(){} }, HOME_VIEW);
+mini.ctx = mini.canvas.getContext('2d'); mini.reset(); "R U F2 L D2 B U2 R F D L2".split(' ').forEach(m => mini.apply(m));
+new ResizeObserver(() => mini.fit()).observe(mini.canvas);
+if (!calm) setInterval(() => { if (!document.hidden && mini.canvas.offsetWidth) mini.look(mini.yaw - 90, HOME_VIEW.pitch, 1300); }, 2600);
+/* The speech bubble: after one minute of reading, once per visit, and never for people who already grabbed the cube, today or on an earlier visit */
+const TIP = { after:60, stays:12, big:'Your hands remember.', small:'Give it a turn, it’s yours.' };
+const tipped = { get() { try { return !!(sessionStorage.getItem('cube-tip') || localStorage.getItem('cube-grabbed')); } catch { return false; } }, set() { try { sessionStorage.setItem('cube-tip','1'); } catch {} } };
+let read = 0, tipClock = tipped.get() ? 0 : setInterval(() => {
+  if (document.hidden || !narrow.matches || ++read < TIP.after || $('openCube').hidden || $('contents').classList.contains('open')) return;
+  endTip(); const tip = $('tip');
+  tip.innerHTML = `<button id="tipGo"><b>${TIP.big}</b>${TIP.small}</button><button id="tipNo" aria-label="Close this tip">×</button>`;
+  $('tipGo').onclick = () => $('openCube').click(); $('tipNo').onclick = endTip;
+  requestAnimationFrame(() => tip.classList.add('on')); setTimeout(endTip, TIP.stays*1000);
+}, 1000);
+function endTip() { clearInterval(tipClock); tipped.set(); $('tip').classList.remove('on'); }
 $('openCube').onclick = () => { openPractice(true); $('closeCube').focus({ preventScroll:true }); };
 $('closeCube').onclick = () => { openPractice(false); $('openCube').focus({ preventScroll:true }); };
 narrow.addEventListener('change', () => { $('practice').classList.remove('open'); $('openCube').hidden = false; openContents(false); });
