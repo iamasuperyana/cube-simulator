@@ -89,9 +89,6 @@
   .steps li.past { color: #9a9a9a; background: var(--soft); }
   .steps svg { width: 26px; height: 26px; }
   .steps li.past svg { opacity: .35; }
-  .card .end { margin-top: auto; display: flex; border-top: 1px solid var(--line); }
-  .card .end button { flex: 1; border: 0; border-radius: 0; min-height: 50px; outline-offset: -4px; }
-  .card .end button + button { border-left: 1px solid var(--line); font-weight: 700; }
 
   /* Parts still to come */
   .plan { background: var(--soft); border-radius: var(--r); padding: 1rem 1.1rem; min-height: 11rem; display: flex; flex-direction: column; }
@@ -133,10 +130,8 @@
   #raceGo { display: flex; align-items: center; gap: .45rem; min-height: 46px; padding: 0 1rem; font-size: .95rem; font-weight: 600; white-space: nowrap; }
   #raceGo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
   .stats b { display: block; font-size: 1.2rem; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .tools #back { grid-column: 1 / -1; }
-  .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; margin-bottom: .6rem; }
-  .tools.visit { grid-template-columns: repeat(3, 1fr); } .tools.race { grid-template-columns: repeat(2, 1fr); }
-  .tools button { padding: .25rem .1rem; font-size: .8rem; line-height: 1.2; }
+  .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .6rem; }
+  .tools button { padding: .25rem .1rem; font-size: .9rem; line-height: 1.2; }
   .ti { display: block; fill: none; stroke-linecap: round; stroke-linejoin: round; }
   .ti .t0 { fill: #dedede; } .ti .t1 { fill: #222; } .ti .t2 { stroke: #fff; stroke-width: 2.6; }
 
@@ -216,7 +211,7 @@
         <div class="row" id="intro"></div>
       </section>
       <section class="block" id="p2">
-        <div class="headline"><div><h2>2. Floor 1, the bottom</h2><p class="lead">Ten small tricks. First a white flower, then the cross, then the corners. Always hold yellow on top and green in front.</p></div>
+        <div class="headline"><div><h2>2. Floor 1, the bottom</h2><p class="lead">Ten small moves. First a white flower, then the cross, then the corners. Always hold yellow on top and green in front.</p></div>
           <div class="move"><button class="prev" aria-label="Earlier cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span></span><button class="next" aria-label="More cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
         <div class="row" id="floor1"></div>
       </section>
@@ -246,8 +241,7 @@
         <button id="raceGo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="7"/><path d="M12 14V10.500M10 3h4M12 3v4"/></svg>Race the clock</button>
       </div>
       <div class="tools">
-        <button id="back" class="main" hidden>Back to my cube</button>
-        <button id="raceAgain" hidden>New race</button><button id="scramble" class="main">Scramble</button><button id="undo">Undo</button><button id="solved">Reset</button><button id="face">Proper hold</button>
+        <button id="raceEnd" hidden>End race</button><button id="raceAgain" hidden>New race</button><button id="scramble" class="main">Scramble</button><button id="solved">Reset</button><button id="face">Proper hold</button>
       </div>
       <p class="small" id="pcNote" aria-live="polite">Swipe a layer to turn it. Drag beside the cube to look around.</p>
     </aside>
@@ -544,7 +538,7 @@ class Cube {
   async shuffle(from, ready) {
     const goal = twin(this.cubies), run = this.run, dots = this.dots, seq = [...'RULDFRUBD'].map(m => m + (Math.random() < .5 ? "'" : '')), was = [], back = Object.assign(Object.create(Cube.prototype), { cubies:twin(goal) });
     for (let i = seq.length - 1; i >= 0; i--) { back.apply(inverse(seq[i])); was[i] = twin(back.cubies); }
-    this.cubies = twin(from); this.dots = null; this.busy = this.shuffling = true; this.draw();
+    this.goal = goal; this.cubies = twin(from); this.dots = null; this.busy = this.shuffling = true; this.draw();
     await ready; if (run !== this.run) return false;
     for (let i = 0; i < seq.length; i++) {
       const n = AXIS[seq[i][0]], end = angle(seq[i]), ms = 90 + 6*(i-4)**2, t0 = performance.now(); let swapped = false;
@@ -720,7 +714,7 @@ class Cube {
 const SAY = { R:'Right side up', "R'":'Right side down', "L'":'Left side up', L:'Left side down', U:'Top to the left', "U'":'Top to the right', F:'Front clockwise', "F'":'Front anticlockwise' };
 const SHORT = { "L'":'Left up', R:'Right up', U:'Top left', F:'Front clockwise', L:'Left down', "R'":'Right down', "U'":'Top right', "F'":'Front anticlockwise' };
 
-/* Small pictures of a turn, for the steps of a trick: the front of the cube, with the moving part marked */
+/* Small pictures of a turn, for the steps of a method: the front of the cube, with the moving part marked */
 const STRIP = { L:[0,0,1,3], R:[2,0,1,3], U:[0,0,3,1], F:[0,0,3,3] };
 const ARC = { F:'M13.2 25.2A9 9 0 1 1 26.8 25.2M27.6 18.8L26.6 25.6L19.9 24.6', "F'":'M26.8 25.2A9 9 0 1 0 13.2 25.2M12.4 18.8L13.4 25.6L20.1 24.6' };
 function turnIcon(m) {
@@ -738,7 +732,7 @@ function turnIcon(m) {
 const MIXED = "R U F' L D' B U' R'".split(' ');
 const pieces = n => id => id.length === n;
 const INTRO = [
-  { title:'What is it made of?', time:'1 min', text:'Not 54 stickers. 26 pieces, in 3 kinds.',
+  { title:'Cube units', time:'1 min', text:'26 units, 3 types: centers, edges and corners.',
     picks:[
       ['Centers', c => { c.show = pieces(1); return 'Center. 1 color. There are <b>6</b>.'; }],
       ['Edges', c => { c.show = pieces(2); return 'Edge. 2 colors. There are <b>12</b>.'; }],
@@ -791,7 +785,7 @@ const INTRO = [
     ], start:0 },
 ];
 
-/* ---------- Part 2: ten tricks for floor 1 ---------- */
+/* ---------- Part 2: ten methods for floor 1 ---------- */
 const undoAll = alg => alg.split(' ').reverse().map(inverse).join(' ');
 const FLOWER = 'F2 R2 B2 L2', ROUND = "R U R' U'", CROSS = ['DF','DR','DB','DL'];     // FLOWER: from solved, lifts the white cross up around yellow
 const atHome = (cube, id) => cube.cubies.find(c => c.id === id).faces.every(f => !f.c || dot(f.n, AXIS[f.c]) > .9);
@@ -830,10 +824,10 @@ const FLOOR1 = [
   { title:'Keep going', goal:'corner', dot:'DFR', alg:[ROUND,ROUND,"R U R'"].join(' '),
     text:'One round is not always enough. Repeat up, left, down, right.', start:'Same place, but now white looks up.', say:roundWords(11) },
   { title:'Fix a stuck corner', goal:'corner', dot:'DFR', alg:[ROUND,"R U R'"].join(' '), from:"U'",
-    text:'The corner is in the right place, but twisted. Use the same trick.', start:'The corner is at the bottom, front right. White is not underneath.', say:roundWords(7) },
+    text:'The corner is in the right place, but twisted. Use the same move.', start:'The corner is at the bottom, front right. White is not underneath.', say:roundWords(7) },
 ];
 const oneSaid = (t,i) => typeof t.say === 'function' ? t.say(i) : t.say[i];
-const setTrick = (cube, t) => { cube.reset(); [t.from, undoAll(t.alg)].filter(Boolean).join(' ').split(' ').forEach(m => cube.apply(m)); cube.dots = id => id === t.dot; cube.draw(); };
+const setMethod = (cube, t) => { cube.reset(); [t.from, undoAll(t.alg)].filter(Boolean).join(' ').split(' ').forEach(m => cube.apply(m)); cube.dots = id => id === t.dot; cube.draw(); };
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -845,17 +839,10 @@ function addCard(host, no, t) {
   const el = document.createElement('article');
   el.className = 'card'; el.id = 'c' + no.replace('.','-');
   el.innerHTML = `<div class="top"><span>${no}</span><span class="tick"></span><span>${t.time || '1 min'}</span></div><h3>${t.title}</h3><p class="text">${t.text}</p>
-    <canvas role="img" aria-label="Cube picture for: ${t.title}"></canvas><p class="fig" aria-live="polite"></p><ol class="steps" hidden></ol><div class="pick"></div>
-    ${t.alg ? '<div class="end"><button class="try">Try on my cube</button><button class="ok">Got it</button></div>' : ''}`;      // cards to look at need no buttons
+    <canvas role="img" aria-label="Cube picture for: ${t.title}"></canvas><p class="fig" aria-live="polite"></p><ol class="steps" hidden></ol><div class="pick"></div>`;
   host.append(el);
-  const cube = new Cube(el.querySelector('canvas'), { cardNo:no, scale:CARD_SIZE }), card = { no, id:el.id, el, title:t.title, cube, trick:t.alg ? t : null }; cards.push(card);
+  const cube = new Cube(el.querySelector('canvas'), { cardNo:no, scale:CARD_SIZE }), card = { no, id:el.id, el, title:t.title, cube, method:t.alg ? t : null }; cards.push(card);
   el.addEventListener('pointerdown', () => setHere(card)); el.addEventListener('focusin', () => setHere(card));
-  if (!t.alg) return card;
-  el.querySelector('.try').onclick = () => tryOnMine(card);
-  el.querySelector('.ok').onclick = () => {
-    markDone(card); const next = cards[cards.indexOf(card)+1];
-    if (next) go(next); else setHere(card);
-  };
   return card;
 }
 function markDone(card) { done.add(card.no); store.set('done', [...done]); times[card.no] = (times[card.no] || 0) + 1; store.set('times', times); }
@@ -872,22 +859,22 @@ INTRO.forEach((t,i) => {
   if (t.start != null) buttons[t.start].click();
   cube.fit();
 });
+const WORDS = { watch:'See the move', again:'See it again', practice:'Practice' };      // the two buttons on every method card
 FLOOR1.forEach((t,i) => {
-  const { el, cube } = addCard($('floor1'), `2.${i+1}`, t), fig = el.querySelector('.fig'), steps = el.querySelector('.steps'), moves = t.alg.split(' ');
+  const card = addCard($('floor1'), `2.${i+1}`, t), { el, cube } = card, fig = el.querySelector('.fig'), steps = el.querySelector('.steps'), moves = t.alg.split(' ');
   const shown = [...CROSS, ...(t.goal === 'corner' ? ['DFR'] : [])];
   cube.show = id => id.length === 1 || shown.includes(id);
   steps.hidden = false;
   steps.innerHTML = moves.map(m => `<li aria-label="${SAY[m]}">${turnIcon(m)}</li>`).join('');
-  const [play, next, again] = ['Show me','Next turn','Start over'].map(label => { const b = document.createElement('button'); b.textContent = label; el.querySelector('.pick').append(b); return b; });
-  play.classList.add('main');
+  const [play, own] = [WORDS.watch, WORDS.practice].map(label => { const b = document.createElement('button'); b.textContent = label; el.querySelector('.pick').append(b); return b; });
+  own.classList.add('main'); own.onclick = () => tryOnMine(card);
   let at = 0, playing = false, moving = false, turnNo = 0;
   const paint = () => {
     [...steps.children].forEach((li,k) => { li.className = k < at - (moving ? 1 : 0) ? 'past' : moving && k === at-1 ? 'now' : ''; });
-    play.textContent = playing ? 'Pause' : at >= moves.length ? 'Show again' : 'Show me';
-    next.disabled = playing || moving || at >= moves.length; again.disabled = !at;
+    play.textContent = playing ? 'Pause' : at >= moves.length ? WORDS.again : WORDS.watch;
   };
   const start = () => {
-    turnNo++; playing = moving = false; at = 0; cube.arrow = null; cube.labels = true; setTrick(cube, t);
+    turnNo++; playing = moving = false; at = 0; cube.arrow = null; cube.labels = true; setMethod(cube, t);
     fig.innerHTML = `<b>Position.</b> ${t.start}`; paint();
   };
   const step = async () => {                       // one turn: arrow and caption first, then the turn itself
@@ -906,8 +893,6 @@ FLOOR1.forEach((t,i) => {
     while (playing && at < moves.length) { await step(); if (id !== turnNo) return; await wait(moves.length > 5 ? 250 : 600); if (id !== turnNo) return; }
     playing = false; paint();
   };
-  next.onclick = () => { if (!moving && at < moves.length) step(); };
-  again.onclick = () => { start(); cube.look(HOME_VIEW.yaw); };
   start(); cube.fit();
 });
 
@@ -917,8 +902,8 @@ const PARTS = [
   ['p3','3','Floor 2', ['Find an edge without yellow','Match it to its center','Slide it in, right','Slide it in, left','Free a stuck edge']],
   ['p4','4','Floor 3', ['Yellow line','Yellow corner shape','Yellow dot','Match the sides','Swap edges','Move corners','Twist corners','Finish']],
   ['p5','5','Resources', [      // name, one line, what kind of thing it is, icon
-    ['Cheat sheet','All tricks on one page, to print.','PDF','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'],
-    ['All moves','Every turn, with its name and a picture.','Pictures','<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path d="M20 3v4h-4"/>'],
+    ['Cheat sheet','All moves on one page, to print.','PDF','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'],
+    ['All turns','Every turn, with its name and a picture.','Pictures','<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path d="M20 3v4h-4"/>'],
     ['Word list','Center, edge, corner. Cube words made easy.','2 min','<path d="M12 6c-2-1.500-5-2-8-2v14c3 0 6 .500 8 2 2-1.500 5-2 8-2V4c-3 0-6 .500-8 2z"/><path d="M12 6v14"/>'],
     ['Questions','Stuck? The most common problems, with answers.','Look up','<path d="M4 5h16v11H11l-4 4v-4H4z"/><path d="M10 9a2 2 0 1 1 2.700 1.900c-.5.200-.7.500-.7 1.100M12 13.900v.1"/>'],
     ['Which cube to buy','Good first cubes, and why.','Shop links, marked as ads','<path d="M5 8h14l-1 12H6z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>'],
@@ -941,7 +926,7 @@ function setHere(card) {
     const on = a.dataset.card === card.no; a.classList.toggle('here', on); a.classList.toggle('done', done.has(a.dataset.card));
     on ? a.setAttribute('aria-current','location') : a.removeAttribute('aria-current');
   });
-  $('barText').textContent = `You are here: ${card.no} ${card.title}`;
+  $('barText').textContent = `You are here, ${card.no}: ${card.title}`;
 }
 const narrow = matchMedia('(max-width: 999px)');
 // Every section is a row. Arrows, swiping, "Got it" and the contents all move the same row
@@ -998,8 +983,8 @@ $('bar').onclick = () => { openPractice(false); openContents(!$('contents').clas
 $('contents').onclick = e => { const a = e.target.closest('a'); if (!a) return; openContents(false); const c = cards.find(c => c.no === a.dataset.card); if (c) { e.preventDefault(); go(c); } };
 
 /* ---------- Practice cube ---------- */
-let history = [], count = 0, clock = null, mixed = false, mission = null;   // mixed: scrambled and not solved yet. mission: the trick being practiced
-let visit = null, parked = null, racing = false, timed = false;   // visit: the card being tried. parked: your own cube, waiting. racing: race mode is open. timed: this race is not finished
+let count = 0, clock = null, mixed = false, mission = null;   // mixed: scrambled and not solved yet. mission: the method being practiced
+let visit = null, racing = false, timed = false;   // visit: the card being practiced. racing: race mode is open. timed: this race is not finished
 const mine = new Cube($('pc'), { swipe:true, scale:5.1, onStart:showTurn, onTurn:afterTurn });
 const clockText = ms => `${Math.floor(ms/60000)}:${(ms%60000/1000).toFixed(1).padStart(4,'0')}`;
 const note = t => $('pcNote').textContent = t;
@@ -1020,41 +1005,37 @@ function showTurn(m, kind) {
   sayTurn(SAY_ALL[key] + (seen[1] === '2' ? ', twice' : ''), PATH[key]);
 }
 function showStats() {
-  $('turnCount').textContent = count; $('undo').disabled = !history.length;
+  $('turnCount').textContent = count;
   const b = store.get('best', null); $('best').textContent = b ? clockText(b) : 'none';
 }
 function stopClock() { if (clock) { clearInterval(clock.timer); const ms = performance.now() - clock.t0; clock = null; return ms; } }
-const snapshot = () => ({ cubies:mine.cubies.map(c => ({ id:c.id, p:[...c.p], faces:c.faces.map(f => ({ n:[...f.n], c:f.c })) })), history:[...history], count, mixed });
+const snapshot = () => ({ cubies:twin(mine.shuffling ? mine.goal : mine.cubies), count, mixed:mixed || timed, task:visit && visit.no });
 function bringBack(s) {
-  mine.copy(s); clearRun(); ({ history, count, mixed = !!s.race } = s); history = [...history]; showStats();
+  mine.copy(s); clearRun(); ({ count, mixed = false } = s); visit = cards.find(c => c.method && c.no === s.task) || null;
+  if (visit && !GOALS[visit.method.goal](mine)) { mission = visit; mine.dots = id => id === visit.method.dot; mine.draw(); }
+  showStats(); showMode();
 }
-function keepMine() { store.set('mine', parked || (mine.shuffling || mine.busy && !history.length ? store.get('mine', null) : snapshot())); }
-function showVisit() {                                // which numbers and buttons belong to the moment: your own cube, a card, or a race
-  const own = !parked, hide = { back:own, scramble:!own, raceGo:!own, undo:racing, solved:racing, raceAgain:!racing, timeBox:!racing, bestBox:!racing };
+function keepMine() { store.set('mine', snapshot()); }
+function showMode() {                                 // which numbers and buttons belong to the moment: free play, a method, or a race
+  const hide = { scramble:racing, raceGo:racing, solved:racing, raceEnd:!racing, raceAgain:!racing, timeBox:!racing, bestBox:!racing };
   for (const id in hide) $(id).hidden = hide[id];
-  $('back').classList.toggle('main', !racing); $('raceAgain').classList.toggle('main', racing && !timed);
-  const tools = document.querySelector('.tools'); tools.classList.toggle('visit', !own && !racing); tools.classList.toggle('race', racing);
+  $('scramble').classList.toggle('main', !visit); $('solved').classList.toggle('main', !!visit); $('raceAgain').classList.toggle('main', racing && !timed);
 }
-$('back').onclick = () => {
-  if (!parked) return;
-  const s = parked, from = twin(mine.cubies); mission = visit = parked = null; racing = false; mine.dots = null; bringBack(s); mine.hold(); showVisit(); keepMine();
-  setUp(from, null, count || !mine.isSolved() ? 'Your cube, exactly as you left it.' : 'Your own cube again.');
-};
 addEventListener('pagehide', keepMine);
-function clearRun() { sayTurn(); stopClock(); history = []; count = 0; mixed = timed = false; $('time').textContent = '0:00.0'; showStats(); }
+function clearRun() { sayTurn(); stopClock(); count = 0; mixed = timed = false; $('time').textContent = '0:00.0'; showStats(); }
 function afterTurn(m, kind) {
   if (kind === 'scramble') return;
-  if (kind === 'undo') count = Math.max(0, count-1); else { history.push(m); count++; }
-  if (mission && GOALS[mission.trick.goal](mine)) {
-    const card = mission; mission = null; mine.dots = null; markDone(card); setHere(here); note(`You did it! Trick ${card.no} is done. Reset to train it again.`);
+  count++;
+  if (mission && GOALS[mission.method.goal](mine)) {
+    const card = mission; mission = null; mine.dots = null; markDone(card); setHere(here); note(`You did it! Move ${card.no} is done. Press Reset to practice it again.`);
   }
   if (timed && !clock) { note('Go!'); const t0 = performance.now(); clock = { t0, timer:setInterval(() => $('time').textContent = clockText(performance.now()-t0), 100) }; }
   if (timed && mine.isSolved()) {
     const ms = stopClock(), best = store.get('best', null), first = !best || ms < best; timed = false; $('time').textContent = clockText(ms);
     if (first) store.set('best', Math.round(ms));
-    showVisit(); note(`Solved in ${clockText(ms)} with ${count} turns!${first ? ' Your best time so far.' : ''}`);
+    showMode(); note(`Solved in ${clockText(ms)} with ${count} turns!${first ? ' Your best time so far.' : ''}`);
   } else if (mixed && mine.isSolved()) { mixed = false; note(`Solved with ${count} turns!`); }
-  showStats(); if (!parked) keepMine();
+  showStats(); keepMine();
 }
 function mixture() {                                  // 22 random turns
   const seq = [];
@@ -1062,24 +1043,24 @@ function mixture() {                                  // 22 random turns
   return seq;
 }
 $('scramble').onclick = async () => {                 // mixes your cube. No clock, take your time
-  mission = mine.dots = null; mine.reset(); clearRun(); const run = mine.run;
+  mission = visit = mine.dots = null; mine.reset(); clearRun(); showMode(); const run = mine.run;
   note('Mixing.'); sayTurn('Mixing', [...RING, 4]); await mine.turn(mixture(), 'scramble', 70); if (run !== mine.run) return;
   mixed = true; sayTurn(); note('Mixed. No clock, take your time.'); keepMine();
 };
-/* Race mode: a fresh mix, a clock and a turn counter. Your own cube waits meanwhile */
-$('raceGo').onclick = $('raceAgain').onclick = function startRace() {
-  if (!parked) {
-    while (mine.busy && mine.queue.length) mine.queue.pop();
-    if (mine.busy) return void setTimeout(startRace, 40);
-    parked = snapshot(); keepMine();
-  }
+/* Race mode: a fresh mix, a clock and a turn counter */
+$('raceGo').onclick = $('raceAgain').onclick = () => {
   const from = twin(mine.cubies); visit = mission = mine.dots = null; mine.reset(); mixture().forEach(m => mine.apply(m)); clearRun();
-  racing = timed = true; showVisit(); mine.hold(); mine.draw(); setUp(from, null, 'Ready? The clock starts with your first turn.');
+  racing = timed = true; showMode(); mine.hold(); mine.draw(); setUp(from, null, 'Ready? The clock starts with your first turn.'); keepMine();
 };
-$('undo').onclick = () => { if (!mine.busy && history.length) mine.turn(inverse(history.pop()), 'undo'); };
+$('raceEnd').onclick = () => {                        // the clock goes away, the cube stays as it is
+  stopClock(); racing = timed = false; mixed = !mine.isSolved(); $('time').textContent = clockText(0); showMode(); note(mixed ? 'No clock now. Keep going, take your time.' : 'Solved and ready.'); keepMine();
+};
+// Reset: back to where the practice of a method started, or to a solved cube
 $('solved').onclick = () => {
-  if (visit) return tryOnMine(visit, false);              // while trying a card, Reset goes back to its start
-  mine.dots = null; mine.reset(); clearRun(); mine.hold(); note('Solved and ready.'); keepMine(); };
+  if (visit) return tryOnMine(visit);
+  const from = twin(mine.cubies), there = mine.isSolved(); mine.dots = null; mine.reset(); clearRun(); mine.hold(); mine.draw(); keepMine();
+  if (there) note('Solved and ready.'); else setUp(from, null, 'Solved and ready.');
+};
 $('face').onclick = () => { mine.hold(); note('Yellow on top, green in front.'); };
 // The cube turns itself from the position it had into the one it should have, in front of your eyes
 async function setUp(from, ready, text) {
@@ -1087,16 +1068,11 @@ async function setUp(from, ready, text) {
   note('Watch. The cube sets itself up.'); sayTurn('Setting up', [...RING, 4]);
   if (await mine.shuffle(from, ready)) { sayTurn(); note(text); }
 }
-function tryOnMine(card, show = true) {              // show: rise and set itself up. Reset skips that and starts at once
-  if (!parked) {                                   // put your own cube aside first, finished turns included
-    while (mine.busy && mine.queue.length) mine.queue.pop();
-    if (mine.busy) return void setTimeout(() => tryOnMine(card, show), 40);
-    parked = snapshot(); keepMine();
-  }
-  const from = twin(mine.cubies), text = `Trick ${card.no}: ${card.title}. Swipe to move the dotted piece. Your own cube is safe.`;
-  visit = mission = card; racing = false; mine.dots = null; showVisit(); setTrick(mine, card.trick); clearRun();
+function tryOnMine(card) {                           // sends the task of a card to the practice cube
+  const from = twin(mine.cubies);
+  visit = mission = card; racing = false; mine.dots = null; setMethod(mine, card.method); clearRun(); showMode();
   const rise = openPractice(true, HOME_VIEW.yaw); if (!rise) mine.hold();
-  if (show) setUp(rise ? rise.from : from, rise && rise.done, text); else note(text);
+  setUp(rise ? rise.from : from, rise && rise.done, `Move ${card.no}: ${card.title}. Swipe to guide the dotted piece.`); keepMine();
 }
 /* Opens the practice cube on a phone. The little cube leaves its button, grows, and lands in its place */
 function openPractice(on, yaw = mine.yaw) {
@@ -1122,7 +1098,7 @@ function openPractice(on, yaw = mine.yaw) {
 /* The little cube on the button: a quarter turn, a short rest, and again. It stands still while nobody can see it */
 const mini = Object.assign(Object.create(Cube.prototype), { canvas:$('openCube').querySelector('canvas'), scale:4.9, show:() => true, bare:true, near:true, glide:0, sun:[...LIGHT_HOME], onLook(){}, onStart(){}, onTurn(){} }, HOME_VIEW);
 mini.ctx = mini.canvas.getContext('2d'); mini.reset(); "R U F2 L D2 B U2 R F D L2".split(' ').forEach(m => mini.apply(m)); const MIX = twin(mini.cubies);
-function mirror() { mini.cubies = twin(mine.isSolved() || mine.shuffling ? MIX : mine.cubies); mini.draw(); }      // it looks like your own cube, or mixed while yours is solved
+function mirror() { mini.cubies = twin(mine.shuffling ? mine.goal : mine.isSolved() ? MIX : mine.cubies); mini.draw(); }      // it looks like the practice cube, or mixed while that one is solved
 new ResizeObserver(() => mini.fit()).observe(mini.canvas);
 if (!calm) setInterval(() => { if (!document.hidden && mini.canvas.offsetWidth) mini.look(mini.yaw - 90, HOME_VIEW.pitch, 1300); }, 2600);
 /* The speech bubble: after one minute of reading, once per visit, and never for people who already grabbed the cube, today or on an earlier visit */
@@ -1152,8 +1128,8 @@ addEventListener('keydown', e => {
 if (document.fonts) document.fonts.ready.then(() => cards.forEach(c => c.cube.draw()));   // labels on the cubes use the built-in font
 
 /* ---------- Start where the reader stopped ---------- */
-showStats(); sayTurn();
-try { const s = store.get('mine', null); if (s && s.cubies.length === 26) { bringBack(s); if (count || !mine.isSolved()) note('Your cube, exactly as you left it.'); mirror(); } } catch {}
+showStats(); showMode(); sayTurn();
+try { const s = store.get('mine', null); if (s && s.cubies.length === 26) { bringBack(s); if (visit) note(`Move ${visit.no}: ${visit.title}. Swipe to guide the dotted piece.`); else if (count || !mine.isSolved()) note('Your cube, exactly as you left it.'); mirror(); } } catch {}
 const saved = cards.find(c => c.no === store.get('here', '1.1')) || cards[0];
 setHere(saved);
 if (saved !== cards[0] && !location.hash) requestAnimationFrame(() => go(saved, 'instant'));
