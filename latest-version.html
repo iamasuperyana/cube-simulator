@@ -825,28 +825,31 @@ function pose(c, alg, pitch) { c.reset(); alg.split(' ').filter(Boolean).forEach
 const undoAll = alg => alg.split(' ').reverse().map(inverse).join(' ');
 const FLOWER = 'F2 R2 B2 L2', ROUND = "R U R' U'", CROSS = ['DF','DR','DB','DL'];     // FLOWER: from solved, lifts the white cross up around yellow
 const atHome = (cube, id) => cube.cubies.find(c => c.id === id).faces.every(f => !f.c || dot(f.n, AXIS[f.c]) > .9);
+const isPetal = (cube, id) => cube.cubies.find(c => c.id === id).faces.find(f => f.c === 'D').n[1] > .9;
 const GOALS = {
-  flower: cube => cube.cubies.filter(c => CROSS.includes(c.id)).every(c => c.faces.find(f => f.c === 'D').n[1] > .9),
+  flower: (cube, t) => (t && t.ready ? [...t.ready, t.dot] : CROSS).every(id => isPetal(cube, id)),      // ready: the petals from the cards before
   cross: cube => CROSS.every(id => atHome(cube, id)),
   corner: cube => [...CROSS,'DFR'].every(id => atHome(cube, id)),
 };
 const WHITE_IN = 'Right side down. It is in, white on the bottom.';
 const roundWords = n => i => i === n-1 ? WHITE_IN : `Round ${Math.floor(i/4)+1}. ${['Right side up','Top to the left','Right side down','Top to the right'][i%4]}.`;
+// The first four cards are one story: 0, 1, 2, 3, then 4 petals. before(n): the finished flower with the last n of these moves taken back
+const GROW = ['R',"L'",'F F','U R'], before = n => [FLOWER, ...GROW.slice(4-n).reverse().map(undoAll)].join(' ');
 const FLOOR1 = [
-  { title:'First petal', goal:'flower', dot:'DR', from:FLOWER, alg:'R',
-    text:'Goal: 4 white petals around the yellow center. One petal waits on the right.', start:'The dotted petal is on the right. White looks at you.',
-    say:['Right side up. The flower is complete.'] },
-  { title:'Petal on the left', goal:'flower', dot:'DL', from:FLOWER, alg:"L'",
-    text:'The same idea on the other side.', start:'The dotted petal is on the left. White looks at you.',
-    say:['Left side up. The flower is complete.'] },
-  { title:'Petal from below', goal:'flower', dot:'DF', from:FLOWER, alg:'F F',
-    text:'This petal is at the bottom. Its white side is hidden underneath.', start:'The dotted petal is at the bottom, in front.', peek:'Look underneath: here is the hidden white side. It has to go up to yellow.',
-    say:['Front clockwise, once.','And once more. White is on top.'] },
-  { title:'Make room', goal:'flower', dot:'DR', from:FLOWER, alg:'U R',
-    text:'Lifting now would push out a good petal. Move the empty place first.', start:'The empty place is at the back. The petal is on the right.',
-    say:['Top to the left. The empty place is now above the petal.','Right side up. No petal lost.'] },
+  { title:'First petal', goal:'flower', ready:[], dot:'DF', from:before(3), alg:'R',
+    text:'Goal: 4 white petals around yellow. None yet. The first one waits on the right.', start:'No petals yet. The dotted piece is on the right, white looks at you.',
+    say:['Right side up. The first petal is in place.'] },
+  { title:'Petal on the left', goal:'flower', ready:['DF'], dot:'DB', from:before(2), alg:"L'",
+    text:'One petal is done. The next one waits on the left. Same idea, other side.', start:'1 of 4 petals. The dotted piece is on the left, white looks at you.',
+    say:['Left side up. Now you have two petals.'] },
+  { title:'Petal from below', goal:'flower', ready:['DF','DB'], dot:'DL', from:before(1), alg:'F F',
+    text:'Two petals are done. This one is at the bottom, its white side is hidden.', start:'2 of 4 petals. The dotted piece is at the bottom, in front.', peek:'Look underneath: here is the hidden white side. It has to go up to yellow.',
+    say:['Front clockwise, once.','And once more. Now you have three petals.'] },
+  { title:'Make room', goal:'flower', ready:['DF','DB','DL'], dot:'DR', from:before(0), alg:'U R',
+    text:'Three petals are done. Lifting now would push one out. Move the empty place first.', start:'3 of 4 petals. The empty place is at the back, the last piece is on the right.',
+    say:['Top to the left. The empty place is now above the piece.','Right side up. Four petals: the flower is complete.'] },
   { title:'Flip a petal', goal:'flower', dot:'DR', from:FLOWER, alg:"F U' R",
-    text:'The petal is up there, but it is the wrong way round.', start:'The dotted petal is on top, but white looks at you.',
+    text:'A special case. The last petal is already up there, but the wrong way round.', start:'3 of 4 petals. The dotted one is on top, but white looks at you.',
     say:['Front clockwise. The petal goes to the right.','Top to the right. The empty place is above it.','Right side up. Now white is on top.'] },
   { title:'Drop the petals', goal:'cross', dot:CROSS, from:'', alg:'F F R R B B L L', sides:true,
     text:'The flower is ready and every petal matches its center. Bring all 4 down to the white side.', start:'Green petal above green. The other three match too.',
@@ -906,7 +909,7 @@ INTRO.forEach((t,i) => {
 const WORDS = { watch:'See the move', practice:'Practice' };      // the two buttons on every method card
 FLOOR1.forEach((t,i) => {
   const card = addCard($('floor1'), `2.${i+1}`, t), { el, cube } = card, fig = el.querySelector('.fig'), steps = el.querySelector('.steps'), moves = t.alg.split(' ');
-  const shown = [...CROSS, ...(t.goal === 'corner' ? ['DFR'] : [])];
+  const shown = t.ready ? [...t.ready, t.dot] : [...CROSS, ...(t.goal === 'corner' ? ['DFR'] : [])];      // only what counts so far
   cube.show = id => id.length === 1 || shown.includes(id);
   steps.hidden = false;
   const sideOf = k => Array.isArray(t.sides) ? t.sides[k] : t.sides ? 'FRBL'.indexOf(moves[k][0]) : 0, seen = m => t.sides && m[0] !== 'U' ? 'F' + m.slice(1) : m;      // sides: the cube is turned first, so every turn is a front turn
@@ -1081,7 +1084,7 @@ function stopClock() { if (clock) { clearInterval(clock.timer); const ms = perfo
 const snapshot = () => ({ cubies:twin(mine.shuffling ? mine.goal : mine.cubies), count, mixed:mixed || timed, task:visit && visit.no });
 function bringBack(s) {
   mine.copy(s); clearRun(); ({ count, mixed = false } = s); visit = cards.find(c => c.method && c.no === s.task) || null;
-  if (visit && !mixed && !GOALS[visit.method.goal](mine)) { mission = visit; mine.dots = dotsOf(mine, visit.method); mine.draw(); }
+  if (visit && !mixed && !GOALS[visit.method.goal](mine, visit.method)) { mission = visit; mine.dots = dotsOf(mine, visit.method); mine.draw(); }
   showStats(); showMode();
 }
 function keepMine() { store.set('mine', snapshot()); }
@@ -1113,7 +1116,7 @@ function clearRun() { noStamp(); sayTurn(); stopClock(); count = 0; mixed = time
 function afterTurn(m, kind) {
   if (kind === 'scramble') return;
   count++; const goesOn = visit && !mission && !timed && !$('stamp').hidden; noStamp(); if (goesOn) { mixed = true; note(GO_ON); }      // turning on after "Completed" means: complete the cube
-  if (mission && GOALS[mission.method.goal](mine)) {
+  if (mission && GOALS[mission.method.goal](mine, mission.method)) {
     const card = mission; mission = null; mine.dots = null; markDone(card); setHere(here); mine.draw(); moveDone(card);
   }
   if (timed && !clock) { note('Go!'); const t0 = performance.now(); clock = { t0, timer:setInterval(() => $('time').textContent = clockText(performance.now()-t0), 100) }; }
