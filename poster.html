@@ -83,6 +83,13 @@
   .pick button { flex: 1 1 auto; }
   .pick.eight { display: grid; grid-template-columns: repeat(4, 1fr); }
   .pick.eight button { padding: .2rem; font-size: .82rem; line-height: 1.2; }
+  .pick.two { display: grid; grid-template-columns: 1fr 1fr; } .pick.two button { padding-left: .3rem; padding-right: .3rem; }
+  .count { display: flex; align-items: center; gap: .75rem; padding: .85rem 1rem 0; }
+  .count span { font-size: .9rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 4.6em; }
+  .count i { flex: 1; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3px; }
+  .count u { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .count s { display: block; height: 100%; border-radius: 4px; background: var(--yellow); transform: translateX(-101%); transition: transform .3s; }
+  .count u.full s { transform: none; transition: transform .6s; }
   .steps { display: flex; flex-wrap: wrap; gap: .3rem; padding: 0 1rem .8rem; }
   .steps li { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 6px; display: grid; place-items: center; }
   .steps li.now { background: var(--yellow-soft); border-color: var(--yellow); }
@@ -187,7 +194,7 @@
     #closeCube { display: block; }
   }
   @media (max-width: 360px) { h1 { font-size: 1.45rem !important; } }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } button, .card, #tip { transition: none; } .said span, .said.busy rect.on { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } button, .card, #tip, .count s, .count u.full s { transition: none; } .said span, .said.busy rect.on { animation: none; } }
 </style>
 </head>
 <body>
@@ -560,7 +567,7 @@ class Cube {
     const frame = t => {
       if (id !== this.glide) return;
       const p = Math.min(1, Math.max(0, (t-t0)/ms)), e = this.swipe ? glide(p) : p*p*(3-2*p); this.gliding = p < 1;
-      this.yaw = y0 + (yaw-y0)*e; this.pitch = p0 + (pitch-p0)*e; this.draw();
+      this.yaw = y0 + (yaw-y0)*e; this.pitch = p0 + (pitch-p0)*e; if (!this.spin || p === 1) this.draw();
       if (p < 1) requestAnimationFrame(frame); else this.onLook();
     };
     requestAnimationFrame(frame);
@@ -625,7 +632,8 @@ class Cube {
     if (this.labels) this.drawLabels();
   }
   drawArrow(points) {
-    const { ctx } = this, q = points.map(([x,y]) => this.project([x,y,1.55])), [b,a] = [q[q.length-1], q[q.length-2]];
+    const { ctx } = this, k = this.side || 0, onSide = (x,y,z) => [[x,y,z],[z,y,-x],[-x,y,-z],[-z,y,x]][k],      // side: 0 front, 1 right, 2 back, 3 left
+      q = points.map(([x,y]) => this.project(onSide(x,y,1.55))), [b,a] = [q[q.length-1], q[q.length-2]];
     const t = Math.atan2(b[1]-a[1], b[0]-a[0]), s = this.unit*.36, wing = k => [b[0] - s*Math.cos(t+k), b[1] - s*Math.sin(t+k)];
     const path = new Path2D(); q.forEach((p,i) => i ? path.lineTo(...p) : path.moveTo(...p)); path.moveTo(...wing(.62)); path.lineTo(...b); path.lineTo(...wing(-.62));
     ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(3, this.unit*.085); ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = this.unit*.2*(this.canvas.width/this.w); ctx.stroke(path); ctx.stroke(path); ctx.restore();
@@ -792,6 +800,7 @@ const atHome = (cube, id) => cube.cubies.find(c => c.id === id).faces.every(f =>
 const GOALS = {
   flower: cube => cube.cubies.filter(c => CROSS.includes(c.id)).every(c => c.faces.find(f => f.c === 'D').n[1] > .9),
   drop: cube => atHome(cube, 'DF'),
+  cross: cube => CROSS.every(id => atHome(cube, id)),
   corner: cube => [...CROSS,'DFR'].every(id => atHome(cube, id)),
 };
 const WHITE_IN = 'Right side down. It is in, white on the bottom.';
@@ -812,9 +821,11 @@ const FLOOR1 = [
   { title:'Flip a petal', goal:'flower', dot:'DR', from:FLOWER, alg:"F U' R",
     text:'The petal is up there, but it is the wrong way round.', start:'The dotted petal is on top, but white looks at you.',
     say:['Front clockwise. The petal goes to the right.','Top to the right. The empty place is above it.','Right side up. Now white is on top.'] },
-  { title:'Drop a petal', goal:'drop', dot:'DF', from:'R2 B2 L2', alg:'F F',
-    text:'The flower is ready. Now each petal goes down to the white side.', start:'The petal is green in front, like the center. They match.',
-    say:['Front clockwise, once.','And once more. The petal is at the bottom.'] },
+  { title:'Drop the petals', goal:'cross', dot:CROSS, from:'', alg:'F F R R B B L L', sides:true,
+    text:'The flower is ready and every petal matches its center. Bring all 4 down to the white side.', start:'Green petal above green. The other three match too.',
+    say:['Green matches green. Front clockwise, once.','And once more. The green petal is down.','Turn the whole cube. Orange matches orange. Front clockwise.','And once more. Two petals are down.',
+      'Turn the cube. Blue matches blue. Front clockwise.','And once more. Three petals are down.','Turn the cube. Red matches red. Front clockwise.','And once more. All 4 are down: the white cross is done.'],
+    task:'Drag beside the cube to reach its other sides.' },
   { title:'Match, then drop', goal:'drop', dot:'DF', from:'R2 B2 L2', alg:'U F F',
     text:'Only drop a petal when it matches the center below it.', start:'The green petal is on the right, above orange. No match.',
     say:['Top to the left. Green is above green.','Front clockwise, once.','And once more. The petal is at the bottom.'] },
@@ -827,7 +838,10 @@ const FLOOR1 = [
     text:'The corner is in the right place, but twisted. Use the same move.', start:'The corner is at the bottom, front right. White is not underneath.', say:roundWords(7) },
 ];
 const oneSaid = (t,i) => typeof t.say === 'function' ? t.say(i) : t.say[i];
-const setMethod = (cube, t) => { cube.reset(); [t.from, undoAll(t.alg)].filter(Boolean).join(' ').split(' ').forEach(m => cube.apply(m)); cube.dots = id => id === t.dot; cube.draw(); };
+// The dotted piece. With several, each one loses its dot when it is in place
+const dotsOf = (cube, t) => Array.isArray(t.dot) ? id => t.dot.includes(id) && !atHome(cube, id) : id => id === t.dot;
+const taskText = card => `Move ${card.no}: ${card.title}. ${card.method.task || 'Swipe to guide the dotted piece.'}`;
+const setMethod = (cube, t) => { cube.reset(); [t.from, undoAll(t.alg)].filter(Boolean).join(' ').split(' ').forEach(m => cube.apply(m)); cube.dots = dotsOf(cube, t); cube.draw(); };
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -859,39 +873,56 @@ INTRO.forEach((t,i) => {
   if (t.start != null) buttons[t.start].click();
   cube.fit();
 });
-const WORDS = { watch:'See the move', again:'See it again', practice:'Practice' };      // the two buttons on every method card
+const WORDS = { watch:'See the move', practice:'Practice' };      // the two buttons on every method card
 FLOOR1.forEach((t,i) => {
   const card = addCard($('floor1'), `2.${i+1}`, t), { el, cube } = card, fig = el.querySelector('.fig'), steps = el.querySelector('.steps'), moves = t.alg.split(' ');
   const shown = [...CROSS, ...(t.goal === 'corner' ? ['DFR'] : [])];
   cube.show = id => id.length === 1 || shown.includes(id);
   steps.hidden = false;
-  steps.innerHTML = moves.map(m => `<li aria-label="${SAY[m]}">${turnIcon(m)}</li>`).join('');
+  const sideOf = m => t.sides ? 'FRBL'.indexOf(m[0]) : 0, seen = m => t.sides ? 'F' + m.slice(1) : m;      // sides: the cube is turned first, so every turn is a front turn
+  // how long the move is, right under the title, and a bar that fills up turn by turn
+  el.querySelector('.text').insertAdjacentHTML('afterbegin', `<b>${moves.length} turn${moves.length > 1 ? 's' : ''}.</b> `);
+  el.querySelector('canvas').insertAdjacentHTML('afterend', `<div class="count"><span></span><i style="--n:${moves.length}">${'<u><s></s></u>'.repeat(moves.length)}</i></div>`);
+  const label = el.querySelector('.count span'), parts = [...el.querySelectorAll('.count u')];
+  steps.innerHTML = moves.map(m => `<li aria-label="${SAY[seen(m)]}">${turnIcon(seen(m))}</li>`).join('');
   const [play, own] = [WORDS.watch, WORDS.practice].map(label => { const b = document.createElement('button'); b.textContent = label; el.querySelector('.pick').append(b); return b; });
-  own.classList.add('main'); own.onclick = () => tryOnMine(card);
-  let at = 0, playing = false, moving = false, turnNo = 0;
+  el.querySelector('.pick').classList.add('two'); own.classList.add('main'); own.onclick = () => tryOnMine(card);
+  let at = 0, playing = false, moving = false, turning = false, returning = false, turnNo = 0;
   const paint = () => {
     [...steps.children].forEach((li,k) => { li.className = k < at - (moving ? 1 : 0) ? 'past' : moving && k === at-1 ? 'now' : ''; });
-    play.textContent = playing ? 'Pause' : at >= moves.length ? WORDS.again : WORDS.watch;
+    label.textContent = `Step ${at}/${moves.length}`; parts.forEach((u,k) => u.className = k < at - (moving && !turning ? 1 : 0) ? 'full' : '');
+    play.textContent = playing ? 'Pause' : WORDS.watch; play.disabled = returning;
   };
   const start = () => {
-    turnNo++; playing = moving = false; at = 0; cube.arrow = null; cube.labels = true; setMethod(cube, t);
+    turnNo++; playing = moving = turning = returning = false; at = 0; cube.arrow = null; cube.side = 0; cube.labels = true; setMethod(cube, t);
     fig.innerHTML = `<b>Position.</b> ${t.start}`; paint();
   };
   const step = async () => {                       // one turn: arrow and caption first, then the turn itself
     const id = turnNo, m = moves[at]; at++; moving = true; paint();
-    cube.labels = false; cube.arrow = m; cube.look(HOME_VIEW.yaw + 360*Math.round((cube.yaw - HOME_VIEW.yaw)/360), HOME_VIEW.pitch, 300);
-    fig.innerHTML = `<b>Fig. 2.${i+1}, step ${at}.</b> ${oneSaid(t,at-1)}`;
+    const side = sideOf(m), yaw = HOME_VIEW.yaw - 90*side, other = side !== (cube.side || 0);
+    fig.textContent = oneSaid(t,at-1); cube.labels = false; cube.side = side;
+    cube.look(yaw + 360*Math.round((cube.yaw - yaw)/360), HOME_VIEW.pitch, other ? 700 : 300);
+    if (other) { await wait(calm ? 100 : 750); if (id !== turnNo) return; }
+    cube.arrow = seen(m); cube.draw();
     await wait(calm ? 700 : 1100); if (id !== turnNo) return;
-    cube.arrow = null; await cube.turn(m, 'demo', 650); if (id !== turnNo) return;
-    moving = false; paint();
+    cube.arrow = null; turning = true; paint(); await cube.turn(m, 'demo', 650); if (id !== turnNo) return;
+    moving = turning = false; paint();
+  };
+  const goBack = async () => {                     // a short pause, then the cube spins once around while its layers turn back to the start
+    const id = turnNo; returning = true; paint(); await wait(1000); if (id !== turnNo) return;
+    if (!calm) {
+      at = 0; paint(); cube.yaw = HOME_VIEW.yaw + ((cube.yaw - HOME_VIEW.yaw) % 360 + 540) % 360 - 180; cube.look(HOME_VIEW.yaw + 360, HOME_VIEW.pitch, 1400);
+      await Promise.all([wait(1450), wait(150).then(() => cube.turn(moves.map(inverse).reverse(), 'demo', Math.min(500, 1100/moves.length)))]); if (id !== turnNo) return;
+      if (Math.abs(cube.yaw - HOME_VIEW.yaw - 360) < .5) cube.yaw = HOME_VIEW.yaw;
+    }
+    start();
   };
   play.onclick = async () => {
     if (playing) { playing = false; paint(); return; }
-    if (at >= moves.length) start();
     playing = true; paint(); const id = turnNo;
     while (moving) { await wait(60); if (id !== turnNo) return; }
     while (playing && at < moves.length) { await step(); if (id !== turnNo) return; await wait(moves.length > 5 ? 250 : 600); if (id !== turnNo) return; }
-    playing = false; paint();
+    playing = false; if (at >= moves.length) goBack(); else paint();
   };
   start(); cube.fit();
 });
@@ -1012,7 +1043,7 @@ function stopClock() { if (clock) { clearInterval(clock.timer); const ms = perfo
 const snapshot = () => ({ cubies:twin(mine.shuffling ? mine.goal : mine.cubies), count, mixed:mixed || timed, task:visit && visit.no });
 function bringBack(s) {
   mine.copy(s); clearRun(); ({ count, mixed = false } = s); visit = cards.find(c => c.method && c.no === s.task) || null;
-  if (visit && !GOALS[visit.method.goal](mine)) { mission = visit; mine.dots = id => id === visit.method.dot; mine.draw(); }
+  if (visit && !GOALS[visit.method.goal](mine)) { mission = visit; mine.dots = dotsOf(mine, visit.method); mine.draw(); }
   showStats(); showMode();
 }
 function keepMine() { store.set('mine', snapshot()); }
@@ -1072,7 +1103,7 @@ function tryOnMine(card) {                           // sends the task of a card
   const from = twin(mine.cubies);
   visit = mission = card; racing = false; mine.dots = null; setMethod(mine, card.method); clearRun(); showMode();
   const rise = openPractice(true, HOME_VIEW.yaw); if (!rise) mine.hold();
-  setUp(rise ? rise.from : from, rise && rise.done, `Move ${card.no}: ${card.title}. Swipe to guide the dotted piece.`); keepMine();
+  setUp(rise ? rise.from : from, rise && rise.done, taskText(card)); keepMine();
 }
 /* Opens the practice cube on a phone. The little cube leaves its button, grows, and lands in its place */
 function openPractice(on, yaw = mine.yaw) {
@@ -1129,7 +1160,7 @@ if (document.fonts) document.fonts.ready.then(() => cards.forEach(c => c.cube.dr
 
 /* ---------- Start where the reader stopped ---------- */
 showStats(); showMode(); sayTurn();
-try { const s = store.get('mine', null); if (s && s.cubies.length === 26) { bringBack(s); if (visit) note(`Move ${visit.no}: ${visit.title}. Swipe to guide the dotted piece.`); else if (count || !mine.isSolved()) note('Your cube, exactly as you left it.'); mirror(); } } catch {}
+try { const s = store.get('mine', null); if (s && s.cubies.length === 26) { bringBack(s); if (visit) note(taskText(visit)); else if (count || !mine.isSolved()) note('Your cube, exactly as you left it.'); mirror(); } } catch {}
 const saved = cards.find(c => c.no === store.get('here', '1.1')) || cards[0];
 setHere(saved);
 if (saved !== cards[0] && !location.hash) requestAnimationFrame(() => go(saved, 'instant'));
