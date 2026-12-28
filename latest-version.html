@@ -62,8 +62,9 @@
   .headline { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
   .headline .lead { max-width: 34rem; margin: .5rem 0 0; color: var(--mid); }
   .parts { margin-bottom: 1.25rem; }
-  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; max-width: 34rem; }
-  .tabs button { padding: 0 .4rem; min-height: 44px; }
+  .tabs { display: grid; grid-template-columns: repeat(var(--n, 3), 1fr); gap: .5rem; max-width: 34rem; }
+  .tabs button { padding: 0 .2rem; min-height: 44px; min-width: 0; }
+  @media (max-width: 359px) { .tabs { gap: .3rem; } .tabs button { font-size: .85rem; } .tabs button b { margin-right: .25rem !important; } }
   .tabs button b { margin-right: .4rem; color: var(--mid); }
   .tabs button.on { background: var(--yellow-soft); border-color: var(--yellow); } .tabs button.on b { color: var(--ink); }
   .about { display: grid; max-width: 34rem; margin-top: .75rem; }
@@ -103,6 +104,8 @@
   .steps li { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 6px; display: grid; place-items: center; }
   .steps li.now { background: var(--yellow-soft); border-color: var(--yellow); }
   .steps li.past { color: #9a9a9a; background: var(--soft); }
+  .steps.four { display: grid; grid-template-columns: repeat(4, 36px); }
+  .steps.five { display: grid; grid-template-columns: repeat(5, 36px); align-content: start; } .steps.long { min-height: calc(3*36px + .6rem + .8rem); }
   .steps svg { width: 26px; height: 26px; }
   .steps li.past svg { opacity: .35; }
 
@@ -251,13 +254,15 @@
         <div class="row" id="floor1"></div>
       </section>
       <section class="block" id="p3">
-        <div class="headline"><div><h2>Middle floor</h2><p class="lead">Only four more edges. In preparation.</p></div>
+        <div class="headline"><div><h2>Middle floor</h2><p class="lead">Four edges, three kinds: to the right, to the left, stuck. Yellow stays on top. The last card is the whole floor, on your own.</p></div>
           <div class="move"><button class="prev" aria-label="Earlier cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span></span><button class="next" aria-label="More cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+        <div class="parts" id="parts2"></div>
         <div class="row" id="floor2"></div>
       </section>
       <section class="block" id="p4">
-        <div class="headline"><div><h2>Top floor</h2><p class="lead">Yellow goes last. In preparation.</p></div>
+        <div class="headline"><div><h2>Top floor</h2><p class="lead">Yellow goes last. Four parts, always in this order. Yellow stays on top. The last card is all four, on your own.</p></div>
           <div class="move"><button class="prev" aria-label="Earlier cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span></span><button class="next" aria-label="More cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+        <div class="parts" id="parts3"></div>
         <div class="row" id="floor3"></div>
       </section>
       <section class="block" id="p5">
@@ -321,7 +326,7 @@ const flick = p => p < .8 ? glide(p/.8)*1.024 : 1.024 - .024*glide((p-.8)/.2);
 // Arrows live on the front side, as points from -1.5 to 1.5
 const arc = dir => Array.from({length:25}, (_,i) => { const a = (215 - i*250/24)*RAD; return [Math.cos(a)*dir, Math.sin(a)]; });
 const ARROWS = { R:[[1,-1.2],[1,1.2]], "R'":[[1,1.2],[1,-1.2]], "L'":[[-1,-1.2],[-1,1.2]], L:[[-1,1.2],[-1,-1.2]],
-  U:[[1.2,1],[-1.2,1]], "U'":[[-1.2,1],[1.2,1]], F:arc(1), "F'":arc(-1) };
+  U:[[1.2,1],[-1.2,1]], "U'":[[-1.2,1],[1.2,1]], D:[[-1.2,-1],[1.2,-1]], "D'":[[1.2,-1],[-1.2,-1]], F:arc(1), "F'":arc(-1) };
 
 /* ---------- Photo look: rounded plastic pieces in studio light, drawn with the graphics chip ---------- */
 const PHOTO = (() => {
@@ -748,16 +753,16 @@ class Cube {
 }
 
 /* ---------- Words for turns ---------- */
-const SAY = { R:'Right side up', "R'":'Right side down', "L'":'Left side up', L:'Left side down', U:'Top to the left', "U'":'Top to the right', F:'Front clockwise', "F'":'Front anticlockwise' };
+const SAY = { R:'Right side up', "R'":'Right side down', "L'":'Left side up', L:'Left side down', U:'Top to the left', "U'":'Top to the right', F:'Front clockwise', "F'":'Front anticlockwise', D:'Bottom to the right', "D'":'Bottom to the left' };
 const SHORT = { "L'":'Left up', R:'Right up', U:'Top left', F:'Front clockwise', L:'Left down', "R'":'Right down', "U'":'Top right', "F'":'Front anticlockwise' };
 
 /* Small pictures of a turn, for the steps of a method: the front of the cube, with the moving part marked */
-const STRIP = { L:[0,0,1,3], R:[2,0,1,3], U:[0,0,3,1], F:[0,0,3,3] };
+const STRIP = { L:[0,0,1,3], R:[2,0,1,3], U:[0,0,3,1], D:[0,2,3,1], F:[0,0,3,3] };
 const ARC = { F:'M13.2 25.2A9 9 0 1 1 26.8 25.2M27.6 18.8L26.6 25.6L19.9 24.6', "F'":'M26.8 25.2A9 9 0 1 0 13.2 25.2M12.4 18.8L13.4 25.6L20.1 24.6' };
 function turnIcon(m) {
   const side = m[0], up = m === 'R' || m === "L'";
   const x = side === 'L' ? 7.5 : 32.5;
-  const straight = side === 'U' ? (m === 'U' ? 'M33 7.5H7M12 3.300L7 7.500L12 11.700' : 'M7 7.500H33M28 3.300L33 7.500L28 11.700')
+  const straight = side === 'D' ? (m === "D'" ? 'M33 32.5H7M12 28.300L7 32.500L12 36.700' : 'M7 32.5H33M28 28.300L33 32.500L28 36.700') : side === 'U' ? (m === 'U' ? 'M33 7.5H7M12 3.300L7 7.500L12 11.700' : 'M7 7.500H33M28 3.300L33 7.500L28 11.700')
     : up ? `M${x} 33V7M${x-4.2} 12L${x} 7L${x+4.2} 12` : `M${x} 7V33M${x-4.2} 28L${x} 33L${x+4.2} 28`;
   const [c,r,w,t] = STRIP[side]; let body = '';
   for (let i = 0; i < 9; i++) body += `<rect class="t0" x="${1.5+(i%3)*12.5}" y="${1.5+Math.floor(i/3)*12.5}" width="12" height="12" rx="2.5"/>`;
@@ -849,6 +854,13 @@ const GOALS = {
   flower: (cube, t) => (t && t.ready ? [...t.ready, t.dot] : CROSS).every(id => isPetal(cube, id)),      // ready: the petals from the cards before
   cross: cube => CROSS.every(id => atHome(cube, id)),
   corner: (cube, t) => [...CROSS, ...t.ready, t.dot].every(id => atHome(cube, id)),
+  yellow: cube => GOALS.floor2(cube) && TOP_EDGES.every(id => yellowUp(cube, id)),
+  sides: cube => GOALS.floor2(cube) && TOP_EDGES.every(id => atHome(cube, id)),
+  places: cube => GOALS.sides(cube) && TOP_CORNERS.every(id => inPlace(cube, id)),
+  twist: (cube, t) => cube.isSolved() || looks(cube) === (t.end = t.end || looks(bare(t.from))),
+  floor3: cube => cube.isSolved(),
+  edge: (cube, t) => GOALS.floor1(cube) && [...t.ready, t.dot].every(id => atHome(cube, id)),
+  floor2: cube => GOALS.floor1(cube) && MIDDLE.every(id => atHome(cube, id)),
   floor1: cube => cube.cubies.filter(c => c.id.length > 1 && c.id.includes('D')).every(c => atHome(cube, c.id)),
 };
 const WHITE_IN = 'Right side down. It is in, white on the bottom.';
@@ -867,7 +879,22 @@ const FLOOR1_PARTS = [
   { name:'Cross', to:8, text:'<ol><li>Look at a petal: does its side color match the center below it?</li><li>No match: turn only the top until it does.</li><li>Match: turn the whole cube until the petal is in front. Then front clockwise, twice.</li></ol>Only the number of petals that match changes.' },
   { name:'Corners', to:12, text:'<ol><li>Find a corner with white. First the ones at the top, last the ones at the bottom.</li><li>Bring it above its place, front right: the front and the right side have its two colors.</li><li>Corner elevator: up, left, down, right. Repeat until white is at the bottom.</li></ol>Only the number of rounds changes.' },
 ];
-const partOf = no => { const [a,b] = no.split('.'); return a === '1' ? FLOOR1_PARTS.findIndex(p => +b <= p.to) : -1; };      // -1: no part, or all of them (1.13)
+// The middle floor: every edge that is not home is exactly one of these. At the top, to the right or to the left. In the middle: stuck
+const FLOOR2_PARTS = [
+  { name:'Right', to:2, text:'<ol><li>Find an edge at the top without yellow. Turn the top until its side color matches the center. Hold it in front.</li><li>Its top color matches the right side? Turn it away: top to the left. Right side: up, left, down, right.</li><li>Turn the whole cube, the right side comes to the front. Left side: up, right, down.</li></ol>Only the match at the start changes.' },
+  { name:'Left', to:4, text:'<ol><li>Find an edge at the top without yellow. Turn the top until its side color matches the center. Hold it in front.</li><li>Its top color matches the left side? Turn it away: top to the right. Left side: up, right, down, left.</li><li>Turn the whole cube, the left side comes to the front. Right side: up, left, down.</li></ol>Only the match at the start changes.' },
+  { name:'Stuck', to:6, text:'<ol><li>Do these last, when every edge at the top has yellow.</li><li>Hold the stuck edge front right. Do the move to the right once. It comes out at the top.</li><li>Now it is a normal edge: match it, then to the right or to the left.</li></ol>Only the reason why it is stuck changes.' },
+];
+// The top floor: four jobs, one after the other. In each part, every situation is exactly one card
+const FLOOR3_PARTS = [
+  { name:'Cross', to:3, text:'<ol><li>Look only at yellow at the top: a line, an L, or only the center? A cross already? Go to part 2.</li><li>Hold a line from left to right. Hold an L at the back and on the left.</li><li>Front clockwise. Corner elevator: up, left, down, right. Front anticlockwise.</li></ol>Only the number of rounds changes.' },
+  { name:'Sides', to:5, text:'<ol><li>Turn only the top until 2 sides match their centers. All 4 match? Go to part 3.</li><li>2 neighbors match: hold them at the back and on the right. 2 opposite sides match: hold them in front and at the back.</li><li>Right side up, top left, right side down, top left. Right side up, top left twice, right side down.</li></ol>Only the number of times changes.' },
+  { name:'Places', to:8, text:'<ol><li>Find a corner in place: its 3 colors are the 3 centers around it. It may be twisted. All 4 in place? Go to part 4.</li><li>Hold it front right. No corner in place? Start from any side.</li><li>Top left, right side up, top right, left side up. Top left, right side down, top right, left side down.</li></ol>Only the number of times changes.' },
+  { name:'Twist', to:10, text:'<ol><li>Hold a corner front right that has no yellow on top.</li><li>Right side down, bottom left, right side up, bottom right. Repeat until yellow is on top, and always finish the round.</li><li>Turn only the top, the next corner comes front right. Never turn the whole cube here.</li></ol>Only the number of rounds changes.' },
+];
+const PARTS_OF = { 1:FLOOR1_PARTS, 2:FLOOR2_PARTS, 3:FLOOR3_PARTS };
+const partOf = no => { const [a,b] = no.split('.'); return PARTS_OF[a] ? PARTS_OF[a].findIndex(p => +b <= p.to) : -1; };      // -1: no part, or all of them (the last card of a floor)
+const partName = no => partOf(no) < 0 ? '' : PARTS_OF[no[0]][partOf(no)].name;
 const FLOOR1 = [
   { title:'Petal on the right', goal:'flower', ready:[], dot:'DF', from:before(3), alg:'R',
     text:'Goal: 4 white petals around yellow. None yet. The first one waits on the right.', start:'No petals yet. The dotted piece is on the right, white looks at you.',
@@ -911,16 +938,156 @@ const FLOOR1 = [
   { title:'Corner elevator, bottom', goal:'corner', ready:CORNERS.slice(0,3), dot:CORNERS[3], ...corner(3), loop:4,
     text:'The dot is at the bottom: 1 round takes it up. Then it is a corner at the top. Do these corners last.', start:'3 of 4 corners. The dot is at the bottom, front left. White looks to the side.',
     say:rounds(['The dot is out.','White is at the bottom: the base floor is done!']), task:'Hold the dot front right, at the bottom. One round takes it up: up, left, down, right. Then repeat until white is at the bottom.' },
-  { title:'Solve the base floor', goal:'floor1', mixed:true, time:'10 min', dot:CROSS.concat(CORNERS),
+  { title:'Solve the base floor', goal:'floor1', mixed:true, name:'Base floor', time:'10 min', dot:CROSS.concat(CORNERS),
     text:'<b>About 65 turns.</b> A really mixed cube, every time a new one. First the flower, then the cross, then the corners. The dots always show you what comes next.', start:'The dotted pieces come first. They want to go up to yellow.' },
 ];
+/* The middle floor. One move to the right and its mirror image to the left, 8 turns each: turn the edge away, then the corner elevator on one side, then on the other.
+   seenTurns(turns, side): turns as you see them with `side` in front */
+const MIDDLE = ['FR','BR','BL','FL'], seenTurns = (alg, side) => alg.split(' ').map(m => [fromFront(m, side % 4), side % 4]);
+const toRight = side => [...seenTurns("U R U R' U'", side), ...seenTurns("L' U' L", side+1)], toLeft = side => [...seenTurns("U' L' U' L U", side), ...seenTurns("R U R'", side+3)];
+const rightSay = (end, away = 'Top to the left. The edge turns away from its place.') => [away,'Right side up.','Top to the left.','Right side down. A white corner is out now. That is normal.','Top to the right.','Turn the whole cube. Left side up.','Top to the right.',`Left side down. ${end}`];
+const leftSay = (end, away = 'Top to the right. The edge turns away from its place.') => [away,'Left side up.','Top to the right.','Left side down. A white corner is out now. That is normal.','Top to the left.','Turn the whole cube. Right side up.','Top to the left.',`Right side down. ${end}`];
+const ROWS = [1,2,3,4,5,2,3,4];                        // where the 8 small pictures stand: away, 4 turns, and 3 turns below them
+const way = (...turns) => ({ alg:turns.map(t => t[0]).join(' '), sides:turns.map(t => t[1]) });
+const EDGES = [way(...toRight(0)), way(...seenTurns('U',1), ...toRight(1)), way(...toLeft(0)), way(...seenTurns("U'",3), ...toLeft(3))];      // one story: 0, 1, 2, 3, then 4 edges
+const edge = n => ({ ...EDGES[n], goal:'edge', ready:['FR','BR','FL','BL'].slice(0,n), dot:['FR','BR','FL','BL'][n], from:EDGES.slice(n+1).reverse().map(e => undoAll(e.alg)).join(' ') });
+const RIGHT_TASK = 'Hold the dot in front. Top to the left. Right side: up, left, down, right. Turn the whole cube, the right side is in front now. Left side: up, right, down.';
+const LEFT_TASK = 'Hold the dot in front. Top to the right. Left side: up, right, down, left. Turn the whole cube, the left side is in front now. Right side: up, left, down.';
+const FLOOR2 = [
+  { title:'Edge goes right, match', ...edge(0), cols:ROWS,
+    text:'Green is above green: match. The color on top is orange, so the edge goes to the right.', start:'0 of 4 edges. The dot is at the top, in front. Its place is in the middle, front right.',
+    say:rightSay('The edge and the corner are home: 1 of 4.'), task:RIGHT_TASK },
+  { title:'Edge goes right, no match', ...edge(1), cols:[1,...ROWS],
+    text:'Orange is not above orange: no match. First turn only the top. Then to the right, as before.', start:'1 of 4 edges. The dot is at the top, at the back. Orange is above blue.',
+    say:['Turn the whole cube. Top to the left. Orange is above orange: match.', ...rightSay('2 of 4 edges are in.', 'Blue is on top, and blue is on the right. So turn it away: top to the left.')],
+    task:'Turn only the top until orange is above orange. ' + RIGHT_TASK },
+  { title:'Edge goes left, match', ...edge(2), cols:ROWS,
+    text:'Green is above green: match. The color on top is red, so the edge goes to the left. Same move, mirrored.', start:'2 of 4 edges. The dot is at the top, in front. Its place is in the middle, front left.',
+    say:leftSay('The edge and the corner are home: 3 of 4.'), task:LEFT_TASK },
+  { title:'Edge goes left, no match', ...edge(3), cols:[1,...ROWS],
+    text:'Red is not above red: no match. First turn only the top. Then to the left, as before.', start:'3 of 4 edges. The dot is at the top, at the back. Red is above blue.',
+    say:['Turn the whole cube. Top to the right. Red is above red: match.', ...leftSay('All 4 edges are in: the middle floor is done!', 'Blue is on top, and blue is on the left. So turn it away: top to the right.')],
+    task:'Turn only the top until red is above red. ' + LEFT_TASK },
+  { title:'Stuck edge, flipped', goal:'edge', ready:['BR','FL','BL'], dot:'FR', from:'', ...way(...toRight(0), ...seenTurns('U U',0), ...toRight(0)), cols:[...ROWS,1,2,...ROWS], pages:8, time:'2 min',
+    text:'The edge is in its place, but the wrong way round. To the right once takes it out. Then match, and to the right again.', start:'3 of 4 edges. The dot is front right, but orange looks at you and green to the right.',
+    say:[...rightSay('The dot is out, at the top.', 'Top to the left.'),'Turn the whole cube back. Top to the left.','Top to the left again. Green is above green: match.', ...rightSay('All 4 edges are in: the middle floor is done!', 'Orange is on top, so to the right. Turn it away: top to the left.')],
+    task:'Hold the dot front right. Do the move to the right once, then the dot is at the top. Match it, and do the move to the right again.' },
+  { title:'Stuck edge, wrong place', goal:'edge', ready:['BR','BL'], dot:'FL', from:undoAll(EDGES[0].alg), ...way(...toRight(0), ...seenTurns('U U',0), ...toLeft(0)), cols:[...ROWS,1,2,...ROWS], pages:8, time:'2 min',
+    text:'The edge is in the wrong place. To the right once takes it out. Then match, and this one goes to the left.', start:'2 of 4 edges. The dot is front right. It is green and red, so its place is front left.',
+    say:[...rightSay('The dot is out, at the top.', 'Top to the left.'),'Turn the whole cube back. Top to the left.','Top to the left again. Green is above green: match.', ...leftSay('The dot is home: 3 of 4 edges.', 'Red is on top, so to the left. Turn it away: top to the right.')],
+    task:'Hold the dot front right. Do the move to the right once, then the dot is at the top. Match it, and do the move to the left.' },
+  { title:'Solve the middle floor', goal:'floor2', mixed:true, name:'Middle floor', mix:middleMix, time:'5 min', dot:MIDDLE,
+    text:'<b>About 40 turns.</b> The base floor is done, the middle is mixed, every time a new one. The dot always shows you which edge comes next.', start:'The base floor is done. The dot shows the first edge.' },
+];
+function middleMix() {                                // mixes the middle and the top, the base floor stays complete
+  for (;;) {
+    const a = Array.from({ length:9 }, () => ['U','U U',"U'"][Math.floor(Math.random()*3)] + ' ' + (Math.random() < .5 ? toRight : toLeft)(Math.floor(Math.random()*4)).map(t => t[0]).join(' ')).join(' ').split(' ');
+    const c = { cubies:[] }; Cube.prototype.reset.call(Object.assign(c, { draw() {} })); a.forEach(m => Cube.prototype.apply.call(c, m));
+    if (MIDDLE.filter(id => !atHome(c, id)).length > 2) return a;
+  }
+}
+/* The top floor. Four moves, only the number of times changes.
+   bare(alg): a cube without a picture, only to calculate. looks(cube): its position as text */
+const TOP_EDGES = ['UF','UR','UB','UL'], TOP_CORNERS = ['UFR','UBR','UBL','UFL'], pieceOf = (cube, id) => cube.cubies.find(c => c.id === id);
+const yellowUp = (cube, id) => pieceOf(cube, id).faces.find(f => f.c === 'U').n[1] > .9, inPlace = (cube, id) => [...id].every(f => dot(pieceOf(cube, id).p, AXIS[f]) === 1);
+const bare = alg => { const c = { cubies:[], draw() {} }; Cube.prototype.reset.call(c); alg.split(' ').filter(Boolean).forEach(m => Cube.prototype.apply.call(c, m)); return c; };
+const looks = cube => cube.cubies.map(c => c.id + c.p.map(v => Math.round(v) + 0) + c.faces.filter(f => f.c).map(f => f.c + f.n.map(v => Math.round(v) + 0))).sort().join('|');
+const SWAP = "R U R' U R U U R'", TRAVEL = "U R U' L' U R' U' L", DOWN = "R' D' R D", repeated = (a, n) => Array(n).fill(a).join(' ');
+const ELEVATOR = ['Right side up.','Top to the left.','Right side down.','Top to the right.'], inRounds = (list, n) => Array.from({ length:n*list.length }, (_,i) => (n > 1 && i % list.length === 0 ? `Round ${i/list.length + 1} of ${n}. ` : '') + list[i % list.length]);
+const crossSay = (n, end) => ['Front clockwise.', ...inRounds(ELEVATOR, n), `Front anticlockwise. ${end}`];
+const swapSay = (end, first = 'Right side up.') => [first,'Top to the left.','Right side down.','Top to the left.','Right side up.','Top to the left.','Top to the left again.',`Right side down. ${end}`];
+const travelSay = (end, first = 'Top to the left.') => [first,'Right side up.','Top to the right.','Left side up.','Top to the left.','Right side down.','Top to the right.',`Left side down. ${end}`];
+const twistSay = n => Array.from({ length:4*n }, (_,i) => { const last = i >= 4*n - 4; return [`Round ${Math.floor(i/4) + 1} of ${n}. Right side down.`,'Bottom to the left.',last ? 'Right side up. Yellow is on top, but finish the round.' : 'Right side up.',last ? 'Bottom to the right. This corner is done.' : 'Bottom to the right. Yellow is not on top yet.'][i%4]; });
+const span = (from, n) => Array.from({ length:n }, (_,i) => from + i), again = (list, n) => Array(n).fill(list).flat();
+const TOP = {                                         // the turns of every card
+  line:way(...seenTurns(`F ${ROUND} F'`, 0)), ell:way(...seenTurns(`F ${repeated(ROUND, 2)} F'`, 0)), center:way(...seenTurns(`F ${ROUND} F' U U F ${repeated(ROUND, 2)} F'`, 0)),
+  near:way(...seenTurns(SWAP + ' U', 0)), far:way(...seenTurns(SWAP, 0), ...seenTurns(SWAP + ' U', 3)),
+  one:way(...seenTurns(TRAVEL, 0)), two:way(...seenTurns(repeated(TRAVEL, 2), 0)), none:way(...seenTurns(TRAVEL, 0), ...seenTurns(TRAVEL, 1)),
+  first:way(...seenTurns(repeated(DOWN, 2), 0)), second:way(...seenTurns(`U ${repeated(DOWN, 4)} U'`, 0)),
+};
+// One story: a part starts where the part before it ended. AFTER[n]: the cube when part n is done
+const AFTER = {}; AFTER.first = undoAll(TOP.second.alg); AFTER[3] = [AFTER.first, undoAll(TOP.first.alg)].join(' '); AFTER[2] = [AFTER[3], undoAll(TOP.one.alg)].join(' '); AFTER[1] = [AFTER[2], undoAll(TOP.near.alg)].join(' ');
+const flatEdges = w => { const c = bare(`${AFTER[1]} ${undoAll(w.alg)}`); return TOP_EDGES.filter(id => !yellowUp(c, id)); };      // the edges without yellow on top at the start of a card
+const CROSS_TASK = 'Front clockwise. Corner elevator: up, left, down, right.', SWAP_TASK = 'Right side up, top left, right side down, top left. Right side up, top left twice, right side down.', TRAVEL_TASK = 'Top left, right side up, top right, left side up. Top left, right side down, top right, left side down.', TWIST_TASK = 'Right side down, bottom left, right side up, bottom right.';
+const FLOOR3 = [
+  { title:'Yellow line, 1 round', goal:'yellow', dot:flatEdges(TOP.line), from:AFTER[1], ...TOP.line,
+    text:'Yellow makes a line. Hold it from left to right. The corner elevator, packed between two front turns.', start:'The yellow line goes from left to right. The 2 dotted edges have no yellow on top yet.',
+    say:crossSay(1, 'The yellow cross is done.'), task:`Hold the line from left to right. ${CROSS_TASK} Front anticlockwise.` },
+  { title:'Yellow L, 2 rounds', goal:'yellow', dot:flatEdges(TOP.ell), from:AFTER[1], ...TOP.ell, look:[0,...again([1,2,3,4],2),5],
+    text:'Yellow makes an L. Hold it at the back and on the left. The same move with 2 rounds.', start:'The yellow L is at the back and on the left. The 2 dotted edges have no yellow on top yet.',
+    say:crossSay(2, 'The yellow cross is done.'), task:`Hold the L at the back and on the left. ${CROSS_TASK} Once more: up, left, down, right. Front anticlockwise.` },
+  { title:'Only the center, 3 rounds', goal:'yellow', dot:TOP_EDGES, from:AFTER[1], ...TOP.center, look:[0,1,2,3,4,5,6,6,0,...again([1,2,3,4],2),5], time:'2 min',
+    text:'No line and no L. Do the move with 1 round, from any side. Now you have an L. Then 2 rounds.', start:'Only the center is yellow. All 4 edges have no yellow on top yet.',
+    say:[...crossSay(1, 'Now you have a yellow L.'),'Top to the left. The L has to go to the back and to the left.','Top to the left again. Now it is there.', ...crossSay(2, 'The yellow cross is done.')], task:`${CROSS_TASK} Front anticlockwise. Now there is an L: turn the top until it is at the back and on the left. Then the same with 2 rounds.` },
+  { title:'2 neighbor sides match', goal:'sides', dot:['UF','UL'], from:AFTER[2], ...TOP.near, cols:[1,2,3,4,1,2,3,4,1], wide:'four',
+    text:'Two sides next to each other match. Hold them at the back and on the right. In this move the top always goes left.', start:'Blue and orange match their centers. The dotted edges, green and red, have to swap.',
+    say:[...swapSay('Now only the top is missing.'),'Top to the left. All 4 sides match.'], task:`Hold the 2 matches at the back and on the right. ${SWAP_TASK} Then turn the top until all sides match.` },
+  { title:'2 opposite sides match', goal:'sides', dot:['UR','UL'], from:AFTER[2], ...TOP.far, look:[...again(span(0,8),2),8], cols:[1,2,3,4,1,2,3,4,1], wide:'four', time:'2 min',
+    text:'The matches are in front and at the back. Do the move once. Then 2 neighbors match, and you do it again.', start:'Green and blue match their centers. The dotted edges, orange and red, have to swap.',
+    say:[...swapSay('Now front and right match: 2 neighbors.'), ...swapSay('Now only the top is missing.', 'Turn the whole cube until the matches are at the back and on the right. Right side up.'),'Top to the left. All 4 sides match.'], task:`Hold the 2 matches in front and at the back. ${SWAP_TASK} Then 2 neighbors match: hold them at the back and on the right, and do it again.` },
+  { title:'1 corner in place, 1 time', goal:'places', dot:['UBR','UBL','UFL'], from:AFTER[3], ...TOP.one, cols:[1,2,3,4,1,2,3,4], wide:'four',
+    text:'One corner has the 3 colors of the centers around it. Twisted is fine. Hold it front right. The other 3 travel.', start:'The corner front right is in place. The 3 dotted corners are not.',
+    say:travelSay('All 4 corners are in place.'), task:`Hold the corner that is in place front right. ${TRAVEL_TASK}` },
+  { title:'1 corner in place, 2 times', goal:'places', dot:['UBR','UBL','UFL'], from:AFTER[3], ...TOP.two, look:again(span(0,8),2), cols:[1,2,3,4,1,2,3,4], wide:'four', time:'2 min',
+    text:'The same start. After the first time the 3 corners are still not in place. Hold it the same way and do it once more.', start:'The corner front right is in place. The 3 dotted corners are not.',
+    say:[...travelSay('Not in place yet. Same hold, once more.'), ...travelSay('All 4 corners are in place.')], task:`Hold the corner that is in place front right. ${TRAVEL_TASK} Not in place yet? Once more.` },
+  { title:'No corner in place', goal:'places', dot:TOP_CORNERS, from:AFTER[3], ...TOP.none, look:again(span(0,8),2), cols:[1,2,3,4,1,2,3,4], wide:'four', time:'2 min',
+    text:'Do the move once, from any side. Then one corner is in place. Hold it front right and go on as before.', start:'No corner is in place. All 4 have a dot.',
+    say:[...travelSay('Now one corner is in place, at the back right.'), ...travelSay('All 4 corners are in place.', 'Turn the whole cube, this corner is front right now. Top to the left.')], task:`${TRAVEL_TASK} Now one corner is in place: hold it front right and do the move again.` },
+  { title:'Twist a corner, 2 rounds', goal:'twist', dot:'UFR', from:AFTER.first, ...TOP.first, loop:4,
+    text:'Yellow looks to the right: 2 rounds of down, left, up, right. The cube looks broken after this. That is normal.', start:'2 corners are twisted. The first one has the dot, front right.',
+    say:twistSay(2), task:`Hold the dot front right. ${TWIST_TASK} Repeat until yellow is on top, and finish the round.` },
+  { title:'Twist a corner, 4 rounds', goal:'floor3', dot:'UBR', from:'', ...TOP.second, look:[0,...again([1,2,3,4],4),5], time:'2 min',
+    text:'Turn only the top, never the whole cube: the dot comes front right. Now yellow looks at you: 4 rounds.', start:'The first corner is done, the cube looks broken. The next dot is at the back right.',
+    say:['Top to the left. The dot is front right.', ...twistSay(4),'Top to the right. The whole cube is solved!'], task:`Turn only the top until the dot is front right. ${TWIST_TASK} Repeat until yellow is on top, and finish the round. Then turn the top until everything matches.` },
+  { title:'Solve the top floor', goal:'floor3', mixed:true, name:'The whole cube', mix:topMix, time:'10 min', dot:TOP_EDGES,
+    text:'<b>About 65 turns.</b> Two floors are done, the top is mixed, every time a new one. The dots show you what is not right yet. At the end the whole cube is solved.', start:'Two floors are done. The dotted edges have no yellow on top yet.' },
+];
+function topMix() {                                   // mixes only the top, both other floors stay complete
+  for (;;) {
+    const any = list => list[Math.floor(Math.random()*list.length)];
+    const a = Array.from({ length:7 }, (_,i) => any(['U','U U',"U'"]) + ' ' + seenTurns(i < 6 ? any([SWAP, TRAVEL, `F ${ROUND} F'`]) : `F ${ROUND} F'`, Math.floor(Math.random()*4)).map(t => t[0]).join(' ')).join(' ').split(' ');
+    if (TOP_EDGES.some(id => !yellowUp(bare(a.join(' ')), id))) return a;
+  }
+}
 const oneSaid = (t,i) => typeof t.say === 'function' ? t.say(i) : t.say[i];
 // The dotted piece. With several, each one loses its dot when it is in place
-const dotsOf = (cube, t) => Array.isArray(t.dot) ? id => t.dot.includes(id) && !atHome(cube, id) : id => id === t.dot;
-const taskText = card => card.method.mixed ? STAGES[mine.watch ? mine.watch.stage : 0] : `Move ${card.no}: ${card.title}. ${card.method.task || 'Swipe to guide the dotted piece.'}`;
+const dotsOf = (cube, t) => ['yellow','sides','places'].includes(t.goal) ? id => t.dot.includes(id) && !GOALS[t.goal](cube, t) : Array.isArray(t.dot) ? id => t.dot.includes(id) && !atHome(cube, id) : id => id === t.dot;
+const taskText = card => card.method.mixed ? STAGES[card.method.goal][mine.watch ? mine.watch.stage : 0] : `Move ${card.no}: ${card.title}. ${card.method.task || 'Swipe to guide the dotted piece.'}`;
 /* Solving the whole floor: only what counts right now has a dot. 0 the flower, 1 the cross, 2 the corners, one at a time.
    A single turn takes pieces out for a moment, so it only goes back when really much is gone */
-const STAGES = ['1 of 3, the flower. Bring each dotted piece up to yellow, white on top.','2 of 3, the cross. Turn only the top until a petal matches, then drop it.','3 of 3, the corners. Dot at the bottom? One round takes it up. Dot at the top? Bring it above its place, front right. Then up, left, down, right, until white is at the bottom.'];
+const STAGES = { floor1:['1 of 3, the flower. Bring each dotted piece up to yellow, white on top.','2 of 3, the cross. Turn only the top until a petal matches, then drop it.','3 of 3, the corners. Dot at the bottom? One round takes it up. Dot at the top? Bring it above its place, front right. Then up, left, down, right, until white is at the bottom.'],
+  floor2:['Dot at the top: turn the top until its side color matches the center, and hold it in front. Its top color says where: to the right or to the left.','The dot is stuck in the middle. Hold it front right and do the move to the right once. Then it is at the top.'],
+  floor3:['1 of 4, the cross. Look only at yellow at the top. A line: 1 round. An L: 2 rounds. Only the center: 1 round, then you have an L.','2 of 4, the sides. Turn only the top until 2 sides match, and hold them at the back and on the right. 2 opposite ones: in front and at the back.','3 of 4, the places. Hold the corner without a dot front right. All 4 have a dot? Start from any side.','4 of 4, the twist. Bring the dot front right. Down, left, up, right, until yellow is on top. Then turn only the top, never the whole cube.','Almost done. Turn only the top until everything matches.'] };
+/* The middle floor: one edge at a time, the ones at the top first. While a move is running the base floor is open, so nothing changes until it is closed again */
+function guideEdges(cube) {
+  const w = cube.watch = cube.watch || { stage:-1, edge:null }, was = w.stage, high = id => cube.cubies.find(c => c.id === id).p[1] === 1;
+  if (!w.edge || GOALS.floor1(cube)) {
+    const open = MIDDLE.filter(id => !atHome(cube, id)), top = open.filter(high);
+    if (!open.includes(w.edge) || !high(w.edge) && top.length) w.edge = top[0] || open[0] || null;
+    w.stage = w.edge && !high(w.edge) ? 1 : 0;
+  }
+  cube.dots = id => id === w.edge;
+  return was !== w.stage;
+}
+/* The top floor: the dots show what is not right yet in the current part. While a move is running the lower floors are open, so nothing changes until they are closed again.
+   Only in the last part they stay open: there a round is finished when the bottom is back, which means that at least 2 white edges are home */
+function guideTop(cube) {
+  const w = cube.watch = cube.watch || { stage:-1, ids:[] }, was = w.stage, spot = id => { const p = pieceOf(cube, id).p; return p[1] !== 1 ? -9 : ['1,1','1,-1','-1,-1','-1,1'].indexOf([p[0], p[2]].join()); };      // corners: 0 front right, then on around
+  const turned = (list, k) => list.filter((id,i) => { const p = pieceOf(cube, id).p, h = [...list[(i+k)%4]].every(f => dot(p, AXIS[f]) === 1); return !h; });      // which pieces are wrong when the top is k turns away
+  if (GOALS.floor2(cube)) {
+    const flat = TOP_EDGES.filter(id => !yellowUp(cube, id)), k = [0,1,2,3].find(k => !turned(TOP_EDGES, k).length), wrong = k == null ? [] : turned(TOP_CORNERS, k);
+    if (flat.length) { w.stage = 0; w.ids = flat; } else if (k == null) { w.stage = 1; w.ids = TOP_EDGES.filter(id => !atHome(cube, id)); } else if (wrong.length) { w.stage = 2; w.ids = wrong; } else if (w.stage < 3) { w.stage = 3; w.ids = []; }
+  }
+  if (w.stage >= 3 && CROSS.filter(id => atHome(cube, id)).length > 1) {
+    const open = TOP_CORNERS.filter(id => !(spot(id) >= 0 && yellowUp(cube, id))), from = w.ids[0] ? spot(w.ids[0]) : 0;
+    if (!open.includes(w.ids[0])) w.ids = open.sort((a,b) => (spot(a) - from + 4) % 4 - (spot(b) - from + 4) % 4).slice(0,1);
+    w.stage = open.length ? 3 : 4;
+  }
+  cube.dots = id => w.ids.includes(id);
+  return was !== w.stage;
+}
+const guide = (cube, t) => t.goal === 'floor3' ? guideTop(cube) : t.goal === 'floor2' ? guideEdges(cube) : guideDots(cube);
 function guideDots(cube) {                               // returns true when a new part begins
   const home = CROSS.filter(id => atHome(cube, id)).length, up = CROSS.filter(id => isPetal(cube, id)).length, w = cube.watch = cube.watch || { stage:0, corner:null }, was = w.stage;
   if (home === 4) w.stage = 2; else if (w.stage === 0 && home + up === 4) w.stage = 1; else if (w.stage === 2 && home < 2 || w.stage === 1 && home + up < 3) w.stage = 0;
@@ -931,7 +1098,7 @@ function guideDots(cube) {                               // returns true when a 
   cube.dots = id => w.stage === 2 ? id === w.corner : CROSS.includes(id) && !atHome(cube, id) && (w.stage === 1 || !isPetal(cube, id));
   return was !== w.stage;
 }
-const setMethod = (cube, t) => { cube.reset(); (t.mixed ? (t.now = t.now || mixture()).join(' ') : [t.from, undoAll(t.alg)].filter(Boolean).join(' ')).split(' ').forEach(m => cube.apply(m)); cube.dots = dotsOf(cube, t); if (t.mixed) { cube.watch = null; guideDots(cube); } cube.draw(); };
+const setMethod = (cube, t) => { cube.reset(); (t.mixed ? (t.now = t.now || (t.mix || mixture)()).join(' ') : [t.from, undoAll(t.alg)].filter(Boolean).join(' ')).split(' ').forEach(m => cube.apply(m)); cube.dots = dotsOf(cube, t); if (t.mixed) { cube.watch = null; guide(cube, t); } cube.draw(); };
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -952,7 +1119,7 @@ const done = new Set(store.get('done', []).filter(no => no[0] !== '0')), times =
 function addCard(host, no, t) {
   const el = document.createElement('article');
   el.className = 'card'; el.id = 'c' + no.replace('.','-');
-  el.innerHTML = `<div class="top"><span>${no[0] === '0' ? 'Glossary' : no}${partOf(no) >= 0 ? ` \u00b7 ${FLOOR1_PARTS[partOf(no)].name}` : ''}</span><span class="tick"></span><span>${t.time || '1 min'}</span></div><h3>${t.title}</h3><p class="text">${t.text}</p>
+  el.innerHTML = `<div class="top"><span>${no[0] === '0' ? 'Glossary' : no}${partName(no) && ` \u00b7 ${partName(no)}`}</span><span class="tick"></span><span>${t.time || '1 min'}</span></div><h3>${t.title}</h3><p class="text">${t.text}</p>
     <canvas role="img" aria-label="Cube picture for: ${t.title}"></canvas><p class="fig" aria-live="polite"></p><ol class="steps" hidden></ol><div class="pick"></div>`;
   host.append(el);
   const cube = new Cube(el.querySelector('canvas'), { cardNo:no, scale:CARD_SIZE }), card = { no, id:el.id, el, title:t.title, cube, method:t.alg || t.mixed ? t : null }; cards.push(card);
@@ -974,13 +1141,13 @@ INTRO.forEach((t,i) => {
   cube.fit();
 });
 const WORDS = { watch:'See the move', practice:'Practice' };      // the two buttons on every method card
-FLOOR1.forEach((t,i) => {
-  const card = addCard($('floor1'), `1.${i+1}`, t), { el, cube } = card, fig = el.querySelector('.fig'), steps = el.querySelector('.steps'), moves = (t.alg || '').split(' ');
-  const shown = t.ready ? [...t.ready, t.dot] : CROSS;      // only what counts so far
-  cube.show = id => id.length === 1 || shown.includes(id) || (t.goal === 'corner' && CROSS.includes(id));
+[...FLOOR1.map((t,i) => [t,i,1]), ...FLOOR2.map((t,i) => [t,i,2]), ...FLOOR3.map((t,i) => [t,i,3])].forEach(([t,i,floor]) => {
+  const card = addCard($(`floor${floor}`), `${floor}.${i+1}`, t), { el, cube } = card, fig = el.querySelector('.fig'), steps = el.querySelector('.steps'), moves = (t.alg || '').split(' ');
+  const shown = t.ready ? [...t.ready, t.dot] : floor === 3 ? [] : CROSS;      // only what counts so far
+  cube.show = id => id.length === 1 || shown.includes(id) || (t.goal === 'corner' && CROSS.includes(id)) || (floor === 2 && id.includes('D')) || (floor === 3 && (!id.includes('U') || id.length === 2 || !['yellow','sides'].includes(t.goal)));      // the top corners stay raw steel until it is their turn
   if (t.mixed) {                                   // nothing to see here, only to do
     const b = document.createElement('button'); b.textContent = WORDS.practice; b.className = 'main'; b.onclick = () => tryOnMine(card); el.querySelector('.pick').append(b);
-    cube.show = id => id.length === 1 || CROSS.includes(id); cube.labels = true; setMethod(cube, t); fig.innerHTML = `<b>Position.</b> ${t.start}`; cube.fit(); return;
+    cube.show = id => id.length === 1 || (floor === 3 || (floor === 2 ? id.includes('D') || MIDDLE.includes(id) : CROSS.includes(id))); cube.labels = true; setMethod(cube, t); fig.innerHTML = `<b>Position.</b> ${t.start}`; cube.fit(); return;
   }
   steps.hidden = false;
   const sideOf = k => Array.isArray(t.sides) ? t.sides[k] : t.sides ? 'FRBL'.indexOf(moves[k][0]) : 0, seen = (m,k) => fromFront(m, (4 - sideOf(k)) % 4);      // sides: the cube is turned first, so every turn is a front turn
@@ -988,12 +1155,16 @@ FLOOR1.forEach((t,i) => {
   el.querySelector('.text').insertAdjacentHTML('afterbegin', `<b>${moves.length} turn${moves.length > 1 ? 's' : ''}.</b> `);
   el.querySelector('canvas').insertAdjacentHTML('afterend', `<div class="count"><span></span><i style="--n:${moves.length}">${'<u><s></s></u>'.repeat(moves.length)}</i></div>`);
   const label = el.querySelector('.count span'), parts = [...el.querySelectorAll('.count u')];
-  steps.innerHTML = moves.slice(0, t.loop || 99).map((m,k) => `<li aria-label="${SAY[seen(m,k)]}">${turnIcon(seen(m,k))}</li>`).join('');
+  const pictures = (from, to) => steps.innerHTML = moves.slice(from, to).map((m,k) => `<li aria-label="${SAY[seen(m,k+from)]}"${t.cols ? ` style="grid-column:${t.cols[k+from]}"` : ''}>${turnIcon(seen(m,k+from))}</li>`).join('');
+  if (t.cols) steps.classList.add(t.wide || 'five'); steps.classList.toggle('long', !!t.pages); pictures(0, t.pages || t.loop || 99);
+  if (t.look) steps.innerHTML = [...new Set(t.look)].sort((a,b) => a-b).map((p,i) => { const k = t.look.indexOf(p); return `<li aria-label="${SAY[seen(moves[k],k)]}"${t.cols ? ` style="grid-column:${t.cols[i]}"` : ''}>${turnIcon(seen(moves[k],k))}</li>`; }).join('');      // look: which picture belongs to which turn, when some of them come back
+  let page = 0;                                     // pages: a long move shows its pictures in two parts, first the turns up to `pages`, then the rest
   const [play, own] = [WORDS.watch, WORDS.practice].map(label => { const b = document.createElement('button'); b.textContent = label; el.querySelector('.pick').append(b); return b; });
   el.querySelector('.pick').classList.add('two'); own.classList.add('main'); own.onclick = () => tryOnMine(card);
   let at = 0, playing = false, moving = false, turning = false, returning = false, turnNo = 0;
   const paint = () => {
-    const n = t.loop && at < moves.length + (moving ? 1 : 0) ? (moving ? (at-1) % t.loop + 1 : at % t.loop) : at;      // loop: the same few pictures start again every round
+    if (t.pages) { const now = at - (moving ? 1 : 0) >= t.pages ? 1 : 0; if (now !== page) { page = now; pictures(page ? t.pages : 0, page ? 99 : t.pages); } }
+    const n = t.look ? (moving ? t.look[at-1] + 1 : at < moves.length ? t.look[at] : 99) : t.loop && at < moves.length + (moving ? 1 : 0) ? (moving ? (at-1) % t.loop + 1 : at % t.loop) : at - page*(t.pages || 0);      // loop: the same few pictures start again every round
     [...steps.children].forEach((li,k) => { li.className = k < n - (moving ? 1 : 0) ? 'past' : moving && k === n-1 ? 'now' : ''; });
     label.textContent = `Step ${at}/${moves.length}`; parts.forEach((u,k) => u.className = k < at - (moving && !turning ? 1 : 0) ? 'full' : '');
     play.textContent = playing ? 'Pause' : WORDS.watch; play.disabled = returning;
@@ -1043,8 +1214,8 @@ FLOOR1.forEach((t,i) => {
 /* ---------- Contents and "you are here" ---------- */
 const PARTS = [
   ['p1','0','Glossary'], ['p2','1','Base floor'],
-  ['p3','2','Middle floor', ['Find an edge without yellow','Match it to its center','Slide it in, right','Slide it in, left','Free a stuck edge']],
-  ['p4','3','Top floor', ['Yellow line','Yellow corner shape','Yellow dot','Match the sides','Swap edges','Move corners','Twist corners','Finish']],
+  ['p3','2','Middle floor'],
+  ['p4','3','Top floor'],
   ['p5','','Resources', [      // name, one line, what kind of thing it is, icon
     ['Cheat sheet','All moves on one page, to print.','PDF','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'],
     ['All turns','Every turn, with its name and a picture.','Pictures','<path d="M20 12a8 8 0 1 1-2.500-5.800"/><path d="M20 3v4h-4"/>'],
@@ -1056,23 +1227,28 @@ const PARTS = [
   ['p7','','Legal'],
 ];
 $('contents').innerHTML = '<h2>Contents</h2><ol>' + PARTS.map(([id,no,name]) => `<li class="part"><a href="#${id}">${name}</a>${cards.some(c => c.no[0] === no)
-  ? '<ol>' + cards.filter(c => c.no[0] === no).map((c,i,all) => (no === '1' && (!i || partOf(c.no) !== partOf(all[i-1].no)) ? `<li class="sub">${partOf(c.no) < 0 ? 'All 3 parts' : `Part ${partOf(c.no)+1}: ${FLOOR1_PARTS[partOf(c.no)].name}`}</li>` : '') + `<li><a href="#${c.id}" data-card="${c.no}">${no === '0' ? '' : `<span>${c.no}</span>`}<span class="name">${c.title}</span></a></li>`).join('') + '</ol>' : ''}</li>`).join('') + '</ol>';
+  ? '<ol>' + cards.filter(c => c.no[0] === no).map((c,i,all) => (PARTS_OF[no] && (!i || partOf(c.no) !== partOf(all[i-1].no)) ? `<li class="sub">${partOf(c.no) < 0 ? `All ${PARTS_OF[no].length} parts` : `Part ${partOf(c.no)+1}: ${partName(c.no)}`}</li>` : '') + `<li><a href="#${c.id}" data-card="${c.no}">${no === '0' ? '' : `<span>${c.no}</span>`}<span class="name">${c.title}</span></a></li>`).join('') + '</ol>' : ''}</li>`).join('') + '</ol>';
 for (const [id,no,,list] of PARTS) if (list) document.querySelector(`#${id} .row`).innerHTML = list.map((t,i) => id === 'p5'
   ? `<article class="resource"><div class="photo"><svg viewBox="0 0 24 24" aria-hidden="true">${t[3]}</svg></div><div><span>${t[2]}</span><h3>${t[0]}</h3><p>${t[1]}</p></div></article>`
   : `<article class="plan"><span>${no}.${i+1}</span><h3>${t}</h3><span>In preparation</span></article>`).join('');
 
 let here = cards[0];
 // The three parts above the row: tap one to go to its first card. While you swipe, the current part is marked
-$('parts1').innerHTML = `<div class="tabs">${FLOOR1_PARTS.map((p,i) => `<button><b>${i+1}</b>${p.name}</button>`).join('')}</div><div class="about">${FLOOR1_PARTS.map(p => `<div>${p.text}</div>`).join('')}<div>All three parts in a row, on a mixed cube.</div></div>`;
-const showPart = card => {
-  const at = card.no[0] === '1' ? partOf(card.no) : 0;
-  [...$('parts1').querySelectorAll('.tabs button')].forEach((b,i) => { b.classList.toggle('on', at < 0 || i === at); b.setAttribute('aria-pressed', at < 0 || i === at); });
-  [...$('parts1').querySelectorAll('.about > div')].forEach((d,i) => d.classList.toggle('on', i === (at < 0 ? 3 : at)));
+const showPart = card => {                           // a card of another section: that floor starts with its first part
+  for (const f in PARTS_OF) {
+    const at = card.no[0] === f ? partOf(card.no) : 0, box = $('parts' + f);
+    [...box.querySelectorAll('.tabs button')].forEach((b,i) => { b.classList.toggle('on', at < 0 || i === at); b.setAttribute('aria-pressed', at < 0 || i === at); });
+    [...box.querySelectorAll('.about > div')].forEach((d,i) => d.classList.toggle('on', i === (at < 0 ? PARTS_OF[f].length : at)));
+  }
 };
-[...$('parts1').querySelectorAll('.tabs button')].forEach((b,i) => b.onclick = () => {
-  const card = cards.find(c => c.no === `1.${i ? FLOOR1_PARTS[i-1].to + 1 : 1}`), row = $('floor1');
-  setHere(card); row.scrollTo({ left:card.el.offsetLeft - row.children[0].offsetLeft, behavior: calm ? 'auto' : 'smooth' });
-});
+for (const f in PARTS_OF) {
+  const list = PARTS_OF[f], box = $('parts' + f), row = $('floor' + f);
+  box.innerHTML = `<div class="tabs" style="--n:${list.length}">${list.map((p,i) => `<button><b>${i+1}</b>${p.name}</button>`).join('')}</div><div class="about">${list.map(p => `<div>${p.text}</div>`).join('')}<div>${{ 1:'All three parts in a row, on a mixed cube.', 2:'All three kinds, on a mixed middle floor. First the edges at the top, last the stuck ones.', 3:'All four parts in a row. Sometimes a part is already done, then go straight to the next one.' }[f]}</div></div>`;
+  [...box.querySelectorAll('.tabs button')].forEach((b,i) => b.onclick = () => {
+    const card = cards.find(c => c.no === `${f}.${i ? list[i-1].to + 1 : 1}`);
+    setHere(card); row.scrollTo({ left:card.el.offsetLeft - row.children[0].offsetLeft, behavior: calm ? 'auto' : 'smooth' });
+  });
+}
 function setHere(card) {
   here = card; store.set('here', card.no); showPart(card);
   for (const c of cards) { c.el.classList.toggle('here', c === card); c.el.querySelector('.tick').textContent = done.has(c.no) ? '\u2713 done' + (times[c.no] > 1 ? ` ${times[c.no]}\u00d7` : '') : ''; }
@@ -1094,7 +1270,7 @@ const rows = [...document.querySelectorAll('.row')].map(row => {
   };
   prev.onclick = () => row.scrollBy({ left:-step(), behavior: calm ? 'auto' : 'smooth' });
   next.onclick = () => row.scrollBy({ left:step(), behavior: calm ? 'auto' : 'smooth' });
-  row.addEventListener('scroll', () => { update(); follow(); if (row.id === 'floor1') { const end = row.scrollLeft >= row.scrollWidth - row.clientWidth - 4; showPart(cards.find(c => c.el === row.children[end ? row.children.length - 1 : Math.round(row.scrollLeft/step())])); } }, { passive:true });
+  row.addEventListener('scroll', () => { update(); follow(); if (row.id.startsWith('floor')) { const end = row.scrollLeft >= row.scrollWidth - row.clientWidth - 4; showPart(cards.find(c => c.el === row.children[end ? row.children.length - 1 : Math.round(row.scrollLeft/step())])); } }, { passive:true });
   const texts = [...row.querySelectorAll('.card .text')];     // all cubes of a row start at the same height
   const level = () => {
     texts.forEach(t => t.style.minHeight = ''); const at = texts.map(t => t.getBoundingClientRect()), low = Math.ceil(Math.max(...at.map(q => q.bottom)));
@@ -1166,7 +1342,7 @@ function stopClock() { if (clock) { clearInterval(clock.timer); const ms = perfo
 const snapshot = () => ({ cubies:twin(mine.shuffling ? mine.goal : mine.cubies), count, mixed:mixed || timed, task:visit && visit.no });
 function bringBack(s) {
   mine.copy(s); clearRun(); ({ count, mixed = false } = s); visit = cards.find(c => c.method && c.no === s.task) || null;
-  if (visit && !mixed && !GOALS[visit.method.goal](mine, visit.method)) { mission = visit; mine.dots = dotsOf(mine, visit.method); if (visit.method.mixed) { mine.watch = null; guideDots(mine); } mine.draw(); }
+  if (visit && !mixed && !GOALS[visit.method.goal](mine, visit.method)) { mission = visit; mine.dots = dotsOf(mine, visit.method); if (visit.method.mixed) { mine.watch = null; guide(mine, visit.method); } mine.draw(); }
   showStats(); showMode();
 }
 function keepMine() { store.set('mine', snapshot()); }
@@ -1189,8 +1365,8 @@ const MIX_IT = ['Mix and solve', () => $('scramble').click()];
 function moveDone(card) {                             // practice again, or go on until the whole cube is solved
   const whole = mine.isSolved(), again = ['Practice again', () => tryOnMine(card)];
   if (card.method.mixed) card.method.now = null;     // next time a new mix
-  stamp(card.method.mixed ? 'Base floor' : `Move ${card.no}`, whole ? [again, MIX_IT] : [again, ['Complete the cube', () => { noStamp(); mixed = true; note(GO_ON); keepMine(); }]]);
-  note(card.method.mixed ? 'You solved the base floor on your own. Again, or go on and complete the cube?' : whole ? 'Well done! The whole cube is solved too.' : 'Well done! Practice it again, or go on and complete the cube?');
+  stamp(card.method.mixed ? card.method.name : `Move ${card.no}`, whole ? [again, MIX_IT] : [again, ['Complete the cube', () => { noStamp(); mixed = true; note(GO_ON); keepMine(); }]], whole && card.method.goal === 'floor3');
+  note(card.method.mixed && card.method.goal === 'floor3' ? 'You solved the top floor on your own, and with it the whole cube!' : card.method.mixed ? `You solved the ${card.method.name.toLowerCase()} on your own. Again, or go on and complete the cube?` : whole ? 'Well done! The whole cube is solved too.' : 'Well done! Practice it again, or go on and complete the cube?');
 }
 function cubeDone(small) {                            // the whole cube is solved
   stamp(small, visit ? [['Practice again', () => tryOnMine(visit)], MIX_IT] : racing ? [] : [MIX_IT], true);
@@ -1202,7 +1378,7 @@ function afterTurn(m, kind) {
   if (mission && GOALS[mission.method.goal](mine, mission.method)) {
     const card = mission; mission = null; mine.dots = null; markDone(card); setHere(here); mine.draw(); moveDone(card);
   }
-  if (mission && mission.method.mixed) { if (guideDots(mine)) note(STAGES[mine.watch.stage]); mine.draw(); }
+  if (mission && mission.method.mixed) { if (guide(mine, mission.method)) note(STAGES[mission.method.goal][mine.watch.stage]); mine.draw(); }
   if (timed && !clock) { note('Go!'); const t0 = performance.now(); clock = { t0, timer:setInterval(() => $('time').textContent = clockText(performance.now()-t0), 100) }; }
   if (timed && mine.isSolved()) {
     const ms = stopClock(), best = store.get('best', null), first = !best || ms < best; timed = false; $('time').textContent = clockText(ms);
