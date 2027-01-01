@@ -721,13 +721,16 @@ class Cube {
   /* Touch and mouse: swipe a layer (practice cube only) or drag to look around */
   listen() {
     let d = null; const el = this.canvas;
+    // free (glossary): a finger on the cube itself spins it in every direction, a finger beside it scrolls the page
+    const onCube = t => { const q = el.getBoundingClientRect(), [x,y] = this.project([0,0,0]), far = Math.max(...[1.5,-1.5].flatMap(a => [1.5,-1.5].flatMap(b => [1.5,-1.5].map(c => { const p = this.project([a,b,c]); return Math.hypot(p[0]-x, p[1]-y); })))); return Math.hypot(t.clientX - q.left - x, t.clientY - q.top - y) < far; };
+    el.addEventListener('touchstart', e => { if (this.free && e.touches.length === 1 && onCube(e.touches[0])) e.preventDefault(); }, { passive:false });
     el.addEventListener('pointerdown', e => {
       if (d) return;
       try { el.setPointerCapture(e.pointerId); } catch {}
       const r = el.getBoundingClientRect(), k = el.width/r.width, x = (e.clientX-r.left)*k, y = (e.clientY-r.top)*k;
       let hit = null;
       if (this.swipe && !this.busy) for (const h of this.hits) if (this.ctx.isPointInPath(h.body, x, y)) hit = h;
-      d = { id:e.pointerId, x:e.clientX, y:e.clientY, hit, mode:null, touch:e.pointerType === 'touch' }; this.glide++; this.gliding = false;
+      d = { id:e.pointerId, x:e.clientX, y:e.clientY, hit, mode:null, touch:e.pointerType === 'touch' && !(this.free && onCube(e)) }; this.glide++; this.gliding = false;
     });
     el.addEventListener('pointermove', e => {
       if (!d || e.pointerId !== d.id) return;
@@ -1133,7 +1136,7 @@ function markDone(card) { done.add(card.no); store.set('done', [...done]); times
 INTRO.forEach((t,i) => {
   const { el, cube } = addCard($('intro'), `0.${i+1}`, t), fig = el.querySelector('.fig'), say = s => { if (s) fig.innerHTML = s; };
   if (t.picks.length === 8) el.querySelector('.pick').classList.add('eight'); if (t.picks.length === 4) el.querySelector('.pick').classList.add('two');
-  if (t.setup) t.setup(cube);
+  cube.free = true; if (t.setup) t.setup(cube);
   if (t.caption) say(t.caption());
   const buttons = t.picks.map(([label, act, kind]) => {
     const b = document.createElement('button'); b.textContent = label;
